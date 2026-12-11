@@ -6,6 +6,9 @@ Logs/
 results/
 outbox/
 
+# Tweak undo store (what was there before BenchKit changed it)
+state/
+
 # Windows ISOs (never committed)
 *.iso
 

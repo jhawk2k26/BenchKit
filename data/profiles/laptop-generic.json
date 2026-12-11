@@ -10,7 +10,7 @@
     "formFactor": "laptop",
     "hybrid": null
   },
-  "tweaks": [],
+  "tweaks": ["no-sleep-during-run", "no-display-off-during-run"],
   "toolDefaults": {},
   "recipeOverrides": {},
   "notes": "Thermals and power limits vary by OEM. Run on AC power.",

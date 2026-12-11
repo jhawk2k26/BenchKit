@@ -8,7 +8,7 @@
     Description          = 'Windows benchmark and stress-test kit: install tools, run a validation recipe, log sensors, report pass/fail.'
     PowerShellVersion    = '5.1'
     CompatiblePSEditions = @('Desktop', 'Core')
-    FunctionsToExport    = @('Get-BenchKitInfo', 'Get-BenchKitHardware', 'Get-BenchKitClass', 'Get-BenchKitTool', 'Install-BenchKitTool')
+    FunctionsToExport    = @('Get-BenchKitInfo', 'Get-BenchKitHardware', 'Get-BenchKitClass', 'Get-BenchKitTool', 'Install-BenchKitTool', 'Get-BenchKitTweak', 'Invoke-BenchKitTweak', 'Undo-BenchKitTweak', 'New-BenchKitRestorePoint')
     CmdletsToExport      = @()
     VariablesToExport    = @()
     AliasesToExport      = @()

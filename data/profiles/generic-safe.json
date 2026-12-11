@@ -10,7 +10,7 @@
     "formFactor": null,
     "hybrid": null
   },
-  "tweaks": [],
+  "tweaks": ["no-sleep-during-run", "no-display-off-during-run"],
   "toolDefaults": {},
   "recipeOverrides": {},
   "notes": "No class matched. Conservative defaults.",

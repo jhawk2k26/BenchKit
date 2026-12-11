@@ -10,7 +10,7 @@
     "formFactor": "desktop",
     "hybrid": null
   },
-  "tweaks": [],
+  "tweaks": ["power-plan-high", "game-dvr-capture-off", "no-sleep-during-run", "no-display-off-during-run"],
   "toolDefaults": {},
   "recipeOverrides": {},
   "notes": "Arrow Lake-S and Arrow Lake Refresh, LGA1851. Hybrid P/E, no Hyper-Threading.",

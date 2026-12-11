@@ -10,7 +10,7 @@
     "formFactor": "desktop",
     "hybrid": null
   },
-  "tweaks": [],
+  "tweaks": ["power-plan-balanced", "game-dvr-capture-off", "no-sleep-during-run", "no-display-off-during-run"],
   "toolDefaults": {},
   "recipeOverrides": {},
   "notes": "Zen 4 (Raphael, Phoenix APUs), AM5.",

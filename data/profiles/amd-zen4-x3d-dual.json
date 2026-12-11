@@ -10,7 +10,7 @@
     "formFactor": "desktop",
     "hybrid": null
   },
-  "tweaks": [],
+  "tweaks": ["power-plan-balanced", "no-sleep-during-run", "no-display-off-during-run"],
   "toolDefaults": {},
   "recipeOverrides": {},
   "notes": "Dual-CCD X3D: never disable or remove Xbox Game Bar or Game Mode; AMD core parking depends on them.",
