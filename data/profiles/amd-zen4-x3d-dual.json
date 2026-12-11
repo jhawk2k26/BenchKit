@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "amd-zen4-x3d-dual",
+  "name": "AMD Ryzen 7000 X3D, dual CCD (desktop)",
+  "priority": 20,
+  "match": {
+    "cpuVendor": "AMD",
+    "cpuName": "Ryzen [3579] (7[0-9]{3}(X3D|X|F)?|8[0-9]{3}(GE|G|F)?)( |$)",
+    "x3d": "dual",
+    "formFactor": "desktop",
+    "hybrid": null
+  },
+  "tweaks": [],
+  "toolDefaults": {},
+  "recipeOverrides": {},
+  "notes": "Dual-CCD X3D: never disable or remove Xbox Game Bar or Game Mode; AMD core parking depends on them.",
+  "scoreBand": null
+}

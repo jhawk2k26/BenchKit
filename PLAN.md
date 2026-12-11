@@ -75,7 +75,7 @@ After each completed run, ask once, clearly and skippably, to share. Show the ex
 ## Phases
 
 - [x] 0 Reset. Tag current HEAD `v0-legacy`. Remove the old scripts. Scaffold `src/BenchKit/` (psd1 + psm1), `data/`, `schema/`, `tests/`, `docs/`. Fix `.gitignore` (it ignores `*.psm1` and `*.psd1`). Replace LICENSE with the full MIT text, copyright line `Copyright (c) 2026 JHawk2k26, owner of WebPCDesigns`. CI on windows-latest: PSScriptAnalyzer + Pester.
-- [ ] 1 Detect and install. Hardware detection to class. `tools.json`. Install, skip, list via winget or URL.
+- [x] 1 Detect and install. Hardware detection to class. `tools.json`. Install, skip, list via winget or URL.
 - [ ] 2 Tweaks. A small reversible set driven by profile (power plan, Game DVR capture, sleep and display timeouts during runs). Detect, apply, undo, restore point.
 - [ ] 3 Run and report. Recipes, Cinebench and y-cruncher automation, sensor and WHEA capture, JSON, HTML report, notes, compare.
 - [ ] 4 GUI. One WPF window over the module: Tools, Tweaks, Run, Report, Share. Full CLI parity.

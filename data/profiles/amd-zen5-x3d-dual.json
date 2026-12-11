@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "amd-zen5-x3d-dual",
+  "name": "AMD Ryzen 9000 X3D, dual CCD (desktop)",
+  "priority": 10,
+  "match": {
+    "cpuVendor": "AMD",
+    "cpuName": "Ryzen [3579] 9[0-9]{3}(X3D2|X3D|X|F)?( |$)",
+    "x3d": "dual",
+    "formFactor": "desktop",
+    "hybrid": null
+  },
+  "tweaks": [],
+  "toolDefaults": {},
+  "recipeOverrides": {},
+  "notes": "Dual-CCD X3D: never disable or remove Xbox Game Bar or Game Mode; AMD core parking depends on them. Includes 9950X3D2 (V-Cache on both CCDs).",
+  "scoreBand": null
+}

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "laptop-generic",
+  "name": "Laptop (any CPU)",
+  "priority": 90,
+  "match": {
+    "cpuVendor": null,
+    "cpuName": null,
+    "x3d": null,
+    "formFactor": "laptop",
+    "hybrid": null
+  },
+  "tweaks": [],
+  "toolDefaults": {},
+  "recipeOverrides": {},
+  "notes": "Thermals and power limits vary by OEM. Run on AC power.",
+  "scoreBand": null
+}
