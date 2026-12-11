@@ -1,26 +1,26 @@
-# Ignore logs
+# Logs
 Logs/
 *.log
 
-# Ignore ISO output
-Output/
+# Run output (written by BenchKit at run time)
+results/
+outbox/
+
+# Windows ISOs (never committed)
 *.iso
 
-# Ignore Windows ISO source
-BaseISO/
-*.iso
+# Downloaded third-party tools (fetched at run time, never committed)
+tools/
 
-# Ignore temporary files
+# Test output
+testResults.xml
+coverage.xml
+
+# Temporary and editor files
 *.tmp
 *.bak
-
-# Ignore PowerShell history
-*.pshistory
-
-# Ignore compiled modules (if any)
-*.psd1
-*.psm1
-
-# Ignore user-specific files
 *.user
 *.cache
+*.pshistory
+.vscode/
+Thumbs.db
