@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "verified": "2026-12-12",
+  "sources": {
+    "cinebench": "https://www.maxon.net/tech-info-cinebench (g_CinebenchCpu1Test, g_CinebenchCpuXTest, g_CinebenchMinimumTestDuration; start /b /wait \"parentconsole\")",
+    "ycruncher": "y-cruncher 'Command Lines.txt' (skip-warnings, pause:-2, bench <size> -o <dir> -od:0, stress -D -TL -M)"
+  },
+  "recipes": [
+    {
+      "id": "quick",
+      "name": "Quick",
+      "description": "About 10 minutes: idle baseline, Cinebench multi-thread (one pass), y-cruncher 1b, 5 minutes of y-cruncher stress.",
+      "pass": { "noWhea": true, "maxCpuTempC": null, "maxGpuTempC": null },
+      "steps": [
+        { "id": "idle", "name": "Idle baseline", "kind": "idle", "durationSec": 30 },
+        { "id": "cb-multi", "name": "Cinebench 2026 multi-thread", "kind": "cinebench", "tool": "cinebench", "test": "multi", "minDurationSec": 0, "timeoutSec": 1800 },
+        { "id": "yc-bench", "name": "y-cruncher 1b", "kind": "ycruncher-bench", "tool": "ycruncher", "size": "1b", "timeoutSec": 1200 },
+        { "id": "yc-stress", "name": "y-cruncher stress (5 min)", "kind": "ycruncher-stress", "tool": "ycruncher", "durationSec": 300, "perTestSec": 60, "memory": null, "timeoutSec": 900 }
+      ]
+    },
+    {
+      "id": "standard",
+      "name": "Standard",
+      "description": "About 1 hour: idle baseline, Cinebench single and 10-minute multi, y-cruncher 2.5b, 30 minutes of y-cruncher stress.",
+      "pass": { "noWhea": true, "maxCpuTempC": null, "maxGpuTempC": null },
+      "steps": [
+        { "id": "idle", "name": "Idle baseline", "kind": "idle", "durationSec": 60 },
+        { "id": "cb-single", "name": "Cinebench 2026 single-thread", "kind": "cinebench", "tool": "cinebench", "test": "single", "minDurationSec": 0, "timeoutSec": 2700 },
+        { "id": "cb-multi", "name": "Cinebench 2026 multi-thread (10 min)", "kind": "cinebench", "tool": "cinebench", "test": "multi", "minDurationSec": 600, "timeoutSec": 2700 },
+        { "id": "yc-bench", "name": "y-cruncher 2.5b", "kind": "ycruncher-bench", "tool": "ycruncher", "size": "2.5b", "timeoutSec": 2400 },
+        { "id": "yc-stress", "name": "y-cruncher stress (30 min)", "kind": "ycruncher-stress", "tool": "ycruncher", "durationSec": 1800, "perTestSec": 120, "memory": null, "timeoutSec": 2400 }
+      ]
+    },
+    {
+      "id": "overnight",
+      "name": "Overnight",
+      "description": "About 7 hours: Standard's benchmarks with a 30-minute Cinebench loop and 6 hours of y-cruncher stress.",
+      "pass": { "noWhea": true, "maxCpuTempC": null, "maxGpuTempC": null },
+      "steps": [
+        { "id": "idle", "name": "Idle baseline", "kind": "idle", "durationSec": 60 },
+        { "id": "cb-single", "name": "Cinebench 2026 single-thread", "kind": "cinebench", "tool": "cinebench", "test": "single", "minDurationSec": 0, "timeoutSec": 2700 },
+        { "id": "cb-multi", "name": "Cinebench 2026 multi-thread (30 min)", "kind": "cinebench", "tool": "cinebench", "test": "multi", "minDurationSec": 1800, "timeoutSec": 4500 },
+        { "id": "yc-bench", "name": "y-cruncher 2.5b", "kind": "ycruncher-bench", "tool": "ycruncher", "size": "2.5b", "timeoutSec": 2400 },
+        { "id": "yc-stress", "name": "y-cruncher stress (6 h)", "kind": "ycruncher-stress", "tool": "ycruncher", "durationSec": 21600, "perTestSec": 300, "memory": null, "timeoutSec": 23400 }
+      ]
+    }
+  ]
+}
