@@ -40,7 +40,7 @@ function Invoke-BenchKitGuiCommand {
             'ReportCompare' { Invoke-BenchKitGuiReport -Action Compare }
             'ElevateButton' { Invoke-BenchKitGuiElevate }
             'LogClear' { $gui.Log.Clear(); if ($gui.Controls['LogBox']) { $gui.Controls['LogBox'].Clear() } }
-            'Loaded' { Invoke-BenchKitGuiRefresh -What Tools, Tweaks, Recipes, Results }
+            'Loaded' { Invoke-BenchKitGuiRefresh -What Tools, Tweaks, Recipes, Results -Recover }
             'Tick' { Sync-BenchKitGuiJob }
             default { Write-BenchKitGuiLog "No action is wired to '$Name'." }
         }

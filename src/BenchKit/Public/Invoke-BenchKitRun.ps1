@@ -8,7 +8,9 @@ function Invoke-BenchKitRun {
     .DESCRIPTION
     -WhatIf lists the steps and tweaks and changes nothing. Missing tools skip their
     step (the run is then Incomplete, never Pass). Ctrl+C stops the current tool,
-    undoes the tweaks and still writes the result, marked Aborted.
+    undoes the tweaks and still writes the result, marked Aborted. If the PC crashes or
+    BenchKit is killed, the next run (or the window opening) saves what was done as a
+    Fail (Windows crashed) or Aborted result and undoes the run tweaks left behind.
     Run elevated for CPU temperatures and for the tweaks' restore point; without
     elevation the run still happens, without those.
 
@@ -52,6 +54,8 @@ function Invoke-BenchKitRun {
         if (-not $NoTweaks) { Get-BenchKitTweak -Class $Class -Scope Run | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Name = $_.Name; Status = 'WhatIf'; Message = "Tweak for the run: $($_.Current) -> $($_.Target)" } } }
         return
     }
+    # A run that died (crash, power loss, closed console) left a progress file and maybe run tweaks.
+    foreach ($line in @(Resolve-BenchKitInterruptedRun)) { Write-Warning $line }
     foreach ($m in $missing) { Write-Warning "$m is not installed; its steps will be skipped. Install-BenchKitTool -Id $m" }
 
     $started = Get-Date
@@ -59,6 +63,9 @@ function Invoke-BenchKitRun {
     $resultsDir = Get-BenchKitResultsPath
     $logDir = Join-Path -Path $resultsDir -ChildPath $stamp
     New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+    $progressFile = Join-Path -Path $logDir -ChildPath 'progress.json'
+    $progress = @{ Path = $progressFile; Started = $started; Plan = $plan; Class = $Class; Notes = $Notes }
+    Write-BenchKitRunProgress @progress
 
     $tweakLog = New-Object -TypeName System.Collections.Generic.List[object]
     $applied = @()
@@ -81,7 +88,10 @@ function Invoke-BenchKitRun {
         }
         $sensor = Open-BenchKitSensor
         foreach ($w in $sensor.Warnings) { Write-Warning $w }
-        foreach ($s in $plan.Steps) { $steps.Add((Invoke-BenchKitStep -Step $s -Tools $tools -LogDir $logDir -Sensor $sensor)) }
+        foreach ($s in $plan.Steps) {
+            Write-BenchKitRunProgress @progress -Steps $steps.ToArray() -CurrentStep $s -Sensor $sensor -TweakLog $tweakLog.ToArray()
+            $steps.Add((Invoke-BenchKitStep -Step $s -Tools $tools -LogDir $logDir -Sensor $sensor))
+        }
         $aborted = $false
     }
     finally {
@@ -123,6 +133,7 @@ function Invoke-BenchKitRun {
         $jsonPath = Save-BenchKitResult -Result $result -Path (Join-Path -Path $resultsDir -ChildPath "$stamp.json")
         $htmlPath = [IO.Path]::ChangeExtension($jsonPath, '.html')
         [IO.File]::WriteAllText($htmlPath, (ConvertTo-BenchKitHtml -Result $result), (New-Object -TypeName Text.UTF8Encoding -ArgumentList $false))
+        Remove-Item -LiteralPath $progressFile -Force -ErrorAction SilentlyContinue
         Write-Verbose "Result: $jsonPath"
     }
 

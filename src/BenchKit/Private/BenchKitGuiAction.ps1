@@ -11,7 +11,9 @@ function Get-BenchKitGuiScript {
     switch ($Name) {
         'Refresh' {
             @'
-param($Class, [string[]]$What, [bool]$AllTweaks, [string]$Scope)
+param($Class, [string[]]$What, [bool]$AllTweaks, [string]$Scope, [bool]$Recover)
+# A run that died (crash, power loss, closed console): save its result, undo its run tweaks.
+if ($Recover) { & (Get-Module BenchKit) { Resolve-BenchKitInterruptedRun } | ForEach-Object { Write-Warning $_ } }
 if (-not $Class) {
     $Class = Get-BenchKitClass
     [pscustomobject]@{ Kind = 'Class'; Value = $Class }
@@ -35,13 +37,17 @@ if ($What -contains 'Results') { Get-BenchKitResult | ForEach-Object { [pscustom
 
 function Invoke-BenchKitGuiRefresh {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][ValidateSet('Tools', 'Tweaks', 'Recipes', 'Results')][string[]]$What)
+    param(
+        [Parameter(Mandatory)][ValidateSet('Tools', 'Tweaks', 'Recipes', 'Results')][string[]]$What,
+        [switch]$Recover
+    )
 
     $arguments = @{
         Class     = $script:BenchKitGui.Class
         What      = $What
         AllTweaks = [bool](Get-BenchKitGuiValue -Name 'TweaksAll' -Default $false)
         Scope     = [string](Get-BenchKitGuiValue -Name 'TweaksScope' -Default 'All')
+        Recover   = [bool]$Recover
     }
     [void](Invoke-BenchKitGuiJob -Name "Refresh $($What -join ', ')" -Script (Get-BenchKitGuiScript -Name Refresh) -Arguments $arguments -OnDone {
             param($Results, $Context, $Failure)

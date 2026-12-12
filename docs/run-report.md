@@ -53,3 +53,12 @@ Peak CPU and GPU temperature come from `LibreHardwareMonitorLib.dll`, found in t
 - Whether Cinebench's console text reaches the redirected file through `cmd /c start /b /wait` is untested.
 - y-cruncher stress error detection matches lines such as `failed`, `mismatch`, `errors detected`; the exit code and WHEA are the stronger signals.
 - No GPU benchmark step yet: Maxon documents no GPU flag for Cinebench 2026's command line.
+
+## Runs that never finished
+
+A run writes `results/<stamp>/progress.json` before it changes anything and after every step, and deletes it once the result is saved. If the PC crashes, loses power, or BenchKit is killed (closing its console window does that), the file stays. The next run, or the window opening, turns it into `results/<stamp>.json`:
+
+- **Fail** when Windows logged an unexpected shutdown (Kernel-Power 41) after the run started: a crash, freeze or power loss during a stress test is the instability BenchKit is there to catch. WHEA errors logged up to 10 minutes after that (fatal errors are written at the next boot) are included.
+- **Aborted** when there was no crash: BenchKit itself was closed or killed.
+
+The result keeps the steps that finished, the peak temperatures up to the last completed step, and an `interrupted` block naming the step it died in. Run tweaks the dead run left in the undo store are undone at the same time. A progress file whose process is still running is left alone.

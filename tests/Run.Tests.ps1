@@ -238,6 +238,8 @@ Describe 'Invoke-BenchKitRun' {
         $saved | Should -Not -Match 'Bench Kit\\\\tools'
         $saved | Should -Not -Match ([regex]::Escape(((Get-PSDrive TestDrive).Root -replace '\\', '\\')))
         ($saved | ConvertFrom-Json).PSObject.Properties.Name | Should -Not -Contain 'ResultPath'
+        # The crash marker is gone once the result is saved.
+        Test-Path (Join-Path ([IO.Path]::ChangeExtension($r.ResultPath, $null).TrimEnd('.')) 'progress.json') | Should -BeFalse
         $html = Get-Content $r.ReportPath -Raw
         $html | Should -Match '2345.67'
         $html | Should -Match 'stock &lt;b&gt;clocks&lt;/b&gt;'

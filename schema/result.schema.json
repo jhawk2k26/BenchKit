@@ -11,6 +11,11 @@
     "startedAt": { "type": "string" },
     "endedAt": { "type": "string" },
     "status": { "enum": ["Pass", "Fail", "Incomplete", "Aborted"] },
+    "interrupted": {
+      "description": "Only on results recovered from a run that never finished (crash, power loss or a killed BenchKit).",
+      "type": "object",
+      "properties": { "step": { "type": ["string", "null"] }, "unexpectedShutdown": { "type": "boolean" }, "recoveredAt": { "type": "string" } }
+    },
     "reasons": { "type": "array", "items": { "type": "string" } },
     "recipe": {
       "type": "object",
