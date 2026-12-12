@@ -15,7 +15,16 @@ function Get-BenchKitTweakState {
             $active = Get-BenchKitActiveScheme
             $listed = (Invoke-BenchKitPowerCfg -ArgumentList @('/list')) -match [regex]::Escape($target)
             $status = if ($active -eq $target) { 'Applied' } elseif ($listed) { 'NotApplied' } else { 'Unavailable' }
-            [pscustomobject]@{ Status = $status; Current = $active; Target = $target; Saved = [pscustomobject]@{ scheme = $active } }
+            $current = $active
+            if ($status -ne 'Applied' -and $null -ne $Tweak.PSObject.Properties['satisfiedByPersonality']) {
+                # A plan copied from High performance or Ultimate keeps that personality; leave it alone.
+                $personality = Get-BenchKitSchemePersonality -Scheme $active
+                if ($null -ne $personality -and $personality -eq [uint32]$Tweak.satisfiedByPersonality) {
+                    $status = 'Satisfied'
+                    $current = "$active (same personality)"
+                }
+            }
+            [pscustomobject]@{ Status = $status; Current = $current; Target = $target; Saved = [pscustomobject]@{ scheme = $active } }
         }
         'powerSetting' {
             $scheme = Get-BenchKitActiveScheme

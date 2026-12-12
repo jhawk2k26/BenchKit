@@ -15,7 +15,7 @@ New-BenchKitRestorePoint -WhatIf
 
 | Id | Kind | Scope | What it does |
 |---|---|---|---|
-| `power-plan-high` | powerPlan | persistent | Active plan to High performance. `Unavailable` when Windows does not list that plan (Modern Standby PCs only expose Balanced); BenchKit never creates or unhides plans. |
+| `power-plan-high` | powerPlan | persistent | Active plan to High performance. `Satisfied` (left alone) when the active plan already has the High performance personality, as Ultimate Performance and any plan copied from it or from High performance do; read from the hidden personality setting with `powercfg /qh`, and if that cannot be read the plan is switched as normal. `Unavailable` when Windows does not list that plan (Modern Standby PCs only expose Balanced); BenchKit never creates or unhides plans. |
 | `power-plan-balanced` | powerPlan | persistent | Active plan to Balanced (AMD's recommendation for Ryzen and dual-CCD X3D). |
 | `game-dvr-capture-off` | registry (HKCU) | persistent | `AppCaptureEnabled=0` and `HistoricalCaptureEnabled=0` under `HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR`. Game Bar and Game Mode are not touched. |
 | `no-sleep-during-run` | powerSetting | run | AC sleep timeout to never in the active plan. |

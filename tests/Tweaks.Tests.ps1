@@ -28,7 +28,9 @@ BeforeAll {
     # Mock bodies run in this file's scope, so the fake PC is a shared hashtable here.
     $fake = @{}
     function Initialize-FakePc {
-        param([string[]]$Schemes, [string]$Active)
+        # Personality: scheme GUID -> AC index (0 saver, 1 high, 2 balanced). Unlisted schemes make /qh fail.
+        param([string[]]$Schemes, [string]$Active, [hashtable]$Personality = @{})
+        $fake.Personality = $Personality
         $fake.Schemes = $Schemes
         $fake.Active = $Active
         $fake.Values = @{}
@@ -128,6 +130,11 @@ Describe 'Get, Invoke and Undo' {
                     $dc = if ($fp.Values.ContainsKey("$k|dc")) { $fp.Values["$k|dc"] } else { 300 }
                     "Min: 0x00000000`nMax: 0xffffffff`nInc: 0x00000001`nAC: 0x{0:x8}`nDC: 0x{1:x8}" -f $ac, $dc
                 }
+                '/qh' {
+                    $g = & $resolve $ArgumentList[1]
+                    if (-not $fp.Personality.ContainsKey($g)) { throw 'powercfg /qh failed' }
+                    "Possible Setting Index: 000`nPossible Setting Index: 001`nAC: 0x{0:x8}`nDC: 0x{0:x8}" -f $fp.Personality[$g]
+                }
                 '/setacvalueindex' { $fp.Values["$(& $resolve $ArgumentList[1])|$($ArgumentList[3])|ac"] = [int]$ArgumentList[4] }
                 '/setdcvalueindex' { $fp.Values["$(& $resolve $ArgumentList[1])|$($ArgumentList[3])|dc"] = [int]$ArgumentList[4] }
                 '/setactive' {
@@ -150,6 +157,32 @@ Describe 'Get, Invoke and Undo' {
         ($list | Where-Object Id -eq 'power-plan-high').Status | Should -Be 'NotApplied'
         ($list | Where-Object Id -eq 'game-dvr-capture-off').Current | Should -Match 'AppCaptureEnabled=\(not set\)'
         @(Get-BenchKitTweak -Class $raptor -Scope Run).Count | Should -Be 2
+    }
+
+    It 'leaves a plan with the High performance personality alone (Ultimate and copies)' {
+        $custom = '11111111-2222-3333-4444-555555555555'
+        Initialize-FakePc -Schemes @($custom, $balanced, $high) -Active $custom -Personality @{ $custom = 1 }
+        $t = Get-BenchKitTweak -Id 'power-plan-high'
+        $t.Status | Should -Be 'Satisfied'
+        $t.Current | Should -Match 'same personality'
+        $r = Invoke-BenchKitTweak -Id 'power-plan-high' -Confirm:$false
+        $r.Status | Should -Be 'AlreadySet'
+        $r.Message | Should -Match 'Ultimate'
+        Should -Invoke New-BenchKitRestorePoint -ModuleName BenchKit -Times 0
+        $fake.Active | Should -Be $custom
+    }
+
+    It 'still switches from a Balanced-personality plan, and when the personality cannot be read' {
+        Initialize-FakePc -Schemes @($ultimate, $balanced, $high) -Active $balanced -Personality @{ $balanced = 2 }
+        (Get-BenchKitTweak -Id 'power-plan-high').Status | Should -Be 'NotApplied'
+        Initialize-FakePc -Schemes @($ultimate, $balanced, $high) -Active $ultimate
+        (Get-BenchKitTweak -Id 'power-plan-high').Status | Should -Be 'NotApplied'
+    }
+
+    It 'never applies the personality rule to Balanced (AMD wants the real plan)' {
+        Initialize-FakePc -Schemes @($ultimate, $balanced, $high) -Active $ultimate -Personality @{ $ultimate = 2 }
+        (Get-BenchKitTweak -Id 'power-plan-balanced').Status | Should -Be 'NotApplied'
+        ($catalog | Where-Object id -eq 'power-plan-balanced').PSObject.Properties.Name | Should -Not -Contain 'satisfiedByPersonality'
     }
 
     It 'marks High performance Unavailable when Windows does not list it' {
@@ -261,7 +294,20 @@ Describe 'New-BenchKitRestorePoint' {
         $rp.SequenceNumber | Should -Be 8
     }
 
+    It 'waits for a new restore point that shows up late' {
+        Mock Start-Sleep -ModuleName BenchKit { }
+        $script:RpCalls = 0
+        Mock Get-BenchKitLatestRestorePoint -ModuleName BenchKit {
+            $script:RpCalls++
+            if ($script:RpCalls -le 3) { [pscustomobject]@{ Description = 'old'; SequenceNumber = 7; CreationTime = (Get-Date).AddDays(-3) } }
+            else { [pscustomobject]@{ Description = 'BenchKit: before tweaks'; SequenceNumber = 8; CreationTime = Get-Date } }
+        }
+        (New-BenchKitRestorePoint -Confirm:$false).Status | Should -Be 'Created'
+        Should -Invoke Start-Sleep -ModuleName BenchKit -Times 2 -Exactly
+    }
+
     It 'throws when Windows says success but made nothing' {
+        Mock Start-Sleep -ModuleName BenchKit { }
         Mock Get-BenchKitLatestRestorePoint -ModuleName BenchKit { [pscustomobject]@{ Description = 'old'; SequenceNumber = 7; CreationTime = (Get-Date).AddDays(-3) } }
         { New-BenchKitRestorePoint -Confirm:$false } | Should -Throw '*no new restore point*'
     }

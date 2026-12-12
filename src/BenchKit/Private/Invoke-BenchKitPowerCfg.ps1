@@ -44,6 +44,29 @@ function Get-BenchKitActiveScheme {
     $m.Value.ToLowerInvariant()
 }
 
+function Get-BenchKitSchemePersonality {
+    <#
+    .SYNOPSIS
+    The plan's personality on AC: 0 Power saver, 1 High performance, 2 Balanced
+    (the indexes powercfg lists for the hidden GUID_POWERSCHEME_PERSONALITY setting).
+    Returns $null when it cannot be read; callers then fall back to the plan GUID.
+    #>
+    [CmdletBinding()]
+    [OutputType([uint32])]
+    param(
+        [Parameter(Mandatory)][string]$Scheme
+    )
+
+    try {
+        # NO_SUBGROUP_GUID, GUID_POWERSCHEME_PERSONALITY. Hidden, so /qh instead of /query.
+        (Get-BenchKitPowerValue -Scheme $Scheme -Subgroup 'fea3413e-7e05-4911-9a71-700331f1c294' -Setting '245d8541-3943-4422-b025-13a784f679b7' -Hidden).Ac
+    }
+    catch {
+        Write-Verbose "Could not read the personality of plan ${Scheme}: $($_.Exception.Message)"
+        $null
+    }
+}
+
 function Get-BenchKitPowerValue {
     <#
     .SYNOPSIS
@@ -55,10 +78,13 @@ function Get-BenchKitPowerValue {
     param(
         [Parameter(Mandatory)][string]$Scheme,
         [Parameter(Mandatory)][string]$Subgroup,
-        [Parameter(Mandatory)][string]$Setting
+        [Parameter(Mandatory)][string]$Setting,
+        # Use /qh, which also lists settings Windows hides from /query.
+        [switch]$Hidden
     )
 
-    $out = Invoke-BenchKitPowerCfg -ArgumentList @('/query', $Scheme, $Subgroup, $Setting)
+    $verb = if ($Hidden) { '/qh' } else { '/query' }
+    $out = Invoke-BenchKitPowerCfg -ArgumentList @($verb, $Scheme, $Subgroup, $Setting)
     $hex = @([regex]::Matches($out, '0x([0-9a-fA-F]{1,8})\b') | ForEach-Object { $_.Groups[1].Value })
     if ($hex.Count -lt 2) { throw "Could not read power setting $Setting from powercfg." }
     [pscustomobject]@{

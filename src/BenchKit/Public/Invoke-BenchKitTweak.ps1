@@ -37,10 +37,11 @@ function Invoke-BenchKitTweak {
     foreach ($t in @($tweaks | Where-Object { $_.Status -ne 'NotApplied' })) {
         $msg = switch ($t.Status) {
             'Applied' { 'Already set; left alone.' }
+            'Satisfied' { 'The active plan already has this personality (for example Ultimate Performance); left alone.' }
             'Unavailable' { 'Not available on this PC.' }
             default { 'Could not read the current state; left alone.' }
         }
-        [pscustomobject]@{ Id = $t.Id; Name = $t.Name; Status = $(if ($t.Status -eq 'Applied') { 'AlreadySet' } else { $t.Status }); Message = $msg }
+        [pscustomobject]@{ Id = $t.Id; Name = $t.Name; Status = $(if ($t.Status -in 'Applied', 'Satisfied') { 'AlreadySet' } else { $t.Status }); Message = $msg }
     }
     if (-not $todo) { return }
 
@@ -62,7 +63,7 @@ function Invoke-BenchKitTweak {
             # Re-detect: an earlier tweak in this batch (a plan switch) can change what is current.
             $state = Get-BenchKitTweakState -Tweak $def
             if ($state.Status -ne 'NotApplied') {
-                [pscustomobject]@{ Id = $t.Id; Name = $t.Name; Status = $(if ($state.Status -eq 'Applied') { 'AlreadySet' } else { $state.Status }); Message = 'Left alone.' }
+                [pscustomobject]@{ Id = $t.Id; Name = $t.Name; Status = $(if ($state.Status -in 'Applied', 'Satisfied') { 'AlreadySet' } else { $state.Status }); Message = 'Left alone.' }
                 continue
             }
             $recorded = $false

@@ -44,7 +44,14 @@ function New-BenchKitRestorePoint {
     }
     if ($create.ReturnValue -ne 0) { throw "Windows refused to create a restore point (error $($create.ReturnValue))." }
 
-    $after = Get-BenchKitLatestRestorePoint
+    # The new point can take several seconds to show up in SystemRestore after the method
+    # returns (seen on a real run under pwsh 7), so poll before calling it a failure.
+    $after = $null
+    for ($i = 0; $i -lt 30; $i++) {
+        $after = Get-BenchKitLatestRestorePoint
+        if ($after -and -not ($before -and $after.SequenceNumber -eq $before.SequenceNumber)) { break }
+        Start-Sleep -Seconds 2
+    }
     if (-not $after -or ($before -and $after.SequenceNumber -eq $before.SequenceNumber)) {
         throw 'Windows reported success but no new restore point exists. Check System Protection in sysdm.cpl before applying tweaks.'
     }

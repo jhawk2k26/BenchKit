@@ -4,10 +4,11 @@
     {
       "id": "power-plan-high",
       "name": "High performance power plan",
-      "description": "Switches to the built-in High performance plan. Skipped (Unavailable) when Windows does not list it, as on Modern Standby PCs; BenchKit never creates or unhides plans.",
+      "description": "Switches to the built-in High performance plan. Left alone when the active plan already has the High performance personality (Ultimate Performance and plans copied from it or from High performance). Skipped (Unavailable) when Windows does not list it, as on Modern Standby PCs; BenchKit never creates or unhides plans.",
       "kind": "powerPlan",
       "scope": "persistent",
-      "scheme": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
+      "scheme": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "satisfiedByPersonality": 1
     },
     {
       "id": "power-plan-balanced",
