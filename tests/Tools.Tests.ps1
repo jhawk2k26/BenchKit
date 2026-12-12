@@ -91,6 +91,8 @@ Describe 'Install-BenchKitTool' {
         Mock Test-BenchKitToolInstalled -ModuleName BenchKit { [pscustomobject]@{ Installed = $false; Path = $null } }
         Mock Invoke-BenchKitWinget -ModuleName BenchKit { [pscustomobject]@{ ExitCode = 0; Output = '' } }
         Mock Install-BenchKitUrlTool -ModuleName BenchKit { 'C:\fake' }
+        # CI runners are elevated; tests that care about elevation say so themselves.
+        Mock Test-BenchKitAdmin -ModuleName BenchKit { $false }
     }
 
     It '-WhatIf changes nothing' {
@@ -122,6 +124,32 @@ Describe 'Install-BenchKitTool' {
         $r = Install-BenchKitTool -Id lhm -Confirm:$false -WarningAction SilentlyContinue
         $r.Status | Should -Be 'Failed'
         $r.Message | Should -Match 'boom'
+    }
+
+    It 'installs in machine scope when elevated, so winget accepts portable packages' {
+        # Real failure 2026-12-12: elevated 'winget install' of LHM (zip/portable) exited 0x8A15007D.
+        Mock Test-BenchKitAdmin -ModuleName BenchKit { $true }
+        (Install-BenchKitTool -Id lhm -Confirm:$false).Status | Should -Be 'Installed'
+        Should -Invoke Invoke-BenchKitWinget -ModuleName BenchKit -Times 1 -Exactly -ParameterFilter { $ArgumentList[0] -eq 'install' -and ($ArgumentList -join ' ') -match '--scope machine' }
+        Mock Test-BenchKitAdmin -ModuleName BenchKit { $false }
+        (Install-BenchKitTool -Id lhm -Confirm:$false).Status | Should -Be 'Installed'
+        Should -Invoke Invoke-BenchKitWinget -ModuleName BenchKit -Times 1 -Exactly -ParameterFilter { $ArgumentList[0] -eq 'install' -and $ArgumentList -notcontains '--scope' }
+    }
+
+    It 'falls back to the default scope when a package has no machine-scope installer' {
+        Mock Test-BenchKitAdmin -ModuleName BenchKit { $true }
+        Mock Invoke-BenchKitWinget -ModuleName BenchKit { if ($ArgumentList -contains '--scope') { [pscustomobject]@{ ExitCode = -1978335216; Output = '' } } else { [pscustomobject]@{ ExitCode = 0; Output = '' } } }
+        (Install-BenchKitTool -Id lhm -Confirm:$false).Status | Should -Be 'Installed'
+        Should -Invoke Invoke-BenchKitWinget -ModuleName BenchKit -Times 2 -Exactly -ParameterFilter { $ArgumentList[0] -eq 'install' }
+    }
+
+    It 'explains the elevation errors instead of printing a bare code' {
+        Mock Invoke-BenchKitWinget -ModuleName BenchKit { [pscustomobject]@{ ExitCode = -1978335107; Output = '' } }
+        $r = Install-BenchKitTool -Id lhm -Confirm:$false -WarningAction SilentlyContinue
+        $r.Status | Should -Be 'Failed'
+        $r.Message | Should -Match 'non-admin'
+        Mock Invoke-BenchKitWinget -ModuleName BenchKit { [pscustomobject]@{ ExitCode = -1978335146; Output = '' } }
+        (Install-BenchKitTool -Id lhm -Confirm:$false -WarningAction SilentlyContinue).Message | Should -Match 'non-admin'
     }
 
     It 'never installs a detect-only tool' {

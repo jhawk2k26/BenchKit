@@ -14,3 +14,5 @@ Install-BenchKitTool -Id cinebench, ycruncher
 - detect tools (3DMark) are only found, never installed.
 - Already installed tools are skipped. `-Force` re-downloads url tools.
 - Hybrid P/E counts and L3 domains come from `GetSystemCpuSetInformation`. A dual-CCD X3D part is one with two L3 domains (or more than 8 cores if the API fails).
+
+Run elevated, BenchKit passes `--scope machine` to winget, because winget refuses to install portable packages (LibreHardwareMonitor, OCCT, FurMark's zip build) in user scope from an admin window (error 0x8A15007D). Portable tools then land in `%ProgramFiles%\WinGet\Packages` instead of `%LOCALAPPDATA%\Microsoft\WinGet\Packages`; the sensor code looks in both.

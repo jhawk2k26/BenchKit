@@ -6,6 +6,9 @@ function Find-BenchKitLhmLibrary {
     <#
     .SYNOPSIS
     Path of LibreHardwareMonitorLib.dll from a winget or Program Files install, or $null.
+    winget puts portable packages (LHM is a zip/portable package) in
+    %LOCALAPPDATA%\Microsoft\WinGet\Packages for user scope and %ProgramFiles%\WinGet\Packages
+    for machine scope (winget-cli Runtime.cpp, PortablePackageUserRoot/MachineRoot).
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -13,6 +16,7 @@ function Find-BenchKitLhmLibrary {
 
     $roots = @()
     if ($env:LOCALAPPDATA) { $roots += Join-Path -Path $env:LOCALAPPDATA -ChildPath 'Microsoft\WinGet\Packages' }
+    foreach ($pf in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) { if ($pf) { $roots += Join-Path -Path $pf -ChildPath 'WinGet\Packages' } }
     foreach ($pf in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) { if ($pf) { $roots += Join-Path -Path $pf -ChildPath 'LibreHardwareMonitor' } }
     foreach ($root in $roots) {
         if (-not (Test-Path -LiteralPath $root)) { continue }

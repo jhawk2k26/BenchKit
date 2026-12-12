@@ -147,6 +147,30 @@ Describe 'Sensors and status rules' {
         }
     }
 
+    It 'finds the LHM library in user-scope and machine-scope winget portable folders' -Skip:($env:OS -ne 'Windows_NT') {
+        $saved = @{ LOCALAPPDATA = $env:LOCALAPPDATA; ProgramFiles = $env:ProgramFiles; PF86 = ${env:ProgramFiles(x86)} }
+        $base = Join-Path (Get-PSDrive TestDrive).Root 'lhm-find'
+        try {
+            $env:LOCALAPPDATA = Join-Path $base 'local'
+            $env:ProgramFiles = Join-Path $base 'pf'
+            ${env:ProgramFiles(x86)} = Join-Path $base 'pf86'
+            InModuleScope BenchKit { Find-BenchKitLhmLibrary } | Should -BeNullOrEmpty
+            $machine = Join-Path $base 'pf\WinGet\Packages\LibreHardwareMonitor.LibreHardwareMonitor_Microsoft.Winget.Source_8wekyb3d8bbwe'
+            New-Item -ItemType Directory -Path $machine -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $machine 'LibreHardwareMonitorLib.dll') -Value 'x'
+            InModuleScope BenchKit { Find-BenchKitLhmLibrary } | Should -Be (Join-Path $machine 'LibreHardwareMonitorLib.dll')
+            $user = Join-Path $base 'local\Microsoft\WinGet\Packages\LibreHardwareMonitor.LibreHardwareMonitor_Microsoft.Winget.Source_8wekyb3d8bbwe'
+            New-Item -ItemType Directory -Path $user -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $user 'LibreHardwareMonitorLib.dll') -Value 'x'
+            InModuleScope BenchKit { Find-BenchKitLhmLibrary } | Should -Be (Join-Path $user 'LibreHardwareMonitorLib.dll')
+        }
+        finally {
+            $env:LOCALAPPDATA = $saved.LOCALAPPDATA
+            $env:ProgramFiles = $saved.ProgramFiles
+            ${env:ProgramFiles(x86)} = $saved.PF86
+        }
+    }
+
     It 'decides Pass, Fail, Incomplete and Aborted' {
         InModuleScope BenchKit {
             $ok = [pscustomobject]@{ id = 'a'; status = 'Pass'; message = '' }
