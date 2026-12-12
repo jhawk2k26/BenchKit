@@ -63,7 +63,13 @@ function Open-BenchKitSensor {
             $session.Computer = $computer
             $session.Source = 'LibreHardwareMonitor'
         }
-        catch { $session.Warnings.Add("LibreHardwareMonitor could not be loaded: $($_.Exception.Message)") }
+        catch {
+            # Seen for real on 2026-12-12: the library in LHM's winget package targets .NET
+            # Framework. It works in Windows PowerShell 5.1 (peak temps recorded) and fails in
+            # pwsh 7 with "Method not found: ... Mutex..ctor(...MutexSecurity)".
+            $hint = if ($PSVersionTable.PSEdition -eq 'Core') { ' LibreHardwareMonitor''s library is built for Windows PowerShell; start BenchKit with BenchKit.cmd (or powershell.exe) to record temperatures.' } else { '' }
+            $session.Warnings.Add("LibreHardwareMonitor could not be loaded: $($_.Exception.Message)$hint")
+        }
         if (-not (Test-BenchKitAdmin)) { $session.Warnings.Add('Not elevated: LibreHardwareMonitor usually cannot read CPU temperatures without admin rights.') }
     }
     $session

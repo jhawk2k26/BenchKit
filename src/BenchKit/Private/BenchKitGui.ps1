@@ -216,7 +216,7 @@ function Read-BenchKitGuiSavePath {
 function Invoke-BenchKitElevation {
     <#
     .SYNOPSIS
-    Starts "BenchKit.ps1 gui" elevated (one UAC prompt) with the same PowerShell and the
+    Starts "BenchKit.ps1 gui" elevated (one UAC prompt) in Windows PowerShell with the
     same execution policy. Returns $true when the elevated window was started, $false
     when UAC was declined or failed (with a warning).
     #>
@@ -224,7 +224,9 @@ function Invoke-BenchKitElevation {
     [OutputType([bool])]
     param()
 
-    $exe = (Get-Process -Id $PID).Path
+    # Always Windows PowerShell: LibreHardwareMonitor's library only loads there (see
+    # Open-BenchKitSensor), and it is on every Windows PC.
+    $exe = '{0}\System32\WindowsPowerShell\v1.0\powershell.exe' -f $env:SystemRoot
     $launcher = Join-Path -Path (Get-BenchKitRoot) -ChildPath 'BenchKit.ps1'
     # ShellExecute with RunAs starts from a fresh environment, so nothing (PSModulePath
     # included) leaks in from the process that asked.

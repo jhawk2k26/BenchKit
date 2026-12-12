@@ -397,7 +397,7 @@ Describe 'GUI elevation' -Skip:($env:OS -ne 'Windows_NT') {
 
     It 'asks for admin once and leaves the opening to the elevated window' {
         { Show-BenchKitGui } | Should -Not -Throw
-        Should -Invoke Start-Process -ModuleName BenchKit -Times 1 -Exactly -ParameterFilter { $Verb -eq 'RunAs' -and $ArgumentList[-1] -eq 'gui' -and ($ArgumentList -join ' ') -match 'BenchKit\.ps1' }
+        Should -Invoke Start-Process -ModuleName BenchKit -Times 1 -Exactly -ParameterFilter { $Verb -eq 'RunAs' -and $FilePath -match 'WindowsPowerShell\\v1\.0\\powershell\.exe$' -and $ArgumentList[-1] -eq 'gui' -and ($ArgumentList -join ' ') -match 'BenchKit\.ps1' }
         Should -Invoke Initialize-BenchKitGuiWindow -ModuleName BenchKit -Times 0 -Exactly
     }
 
