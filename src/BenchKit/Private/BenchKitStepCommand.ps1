@@ -31,8 +31,8 @@ function ConvertTo-BenchKitArgument {
 function Get-BenchKitStepCommand {
     <#
     .SYNOPSIS
-    Returns FilePath, Arguments (one string), WorkingDirectory, OutFile, ErrFile and
-    OutputDir for one tool step. Paths here never go into the result JSON.
+    Returns FilePath, Arguments (one string), WorkingDirectory, OutFile, ErrFile,
+    OutputDir and OwnConsole for one tool step. Paths here never go into the result JSON.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -45,6 +45,7 @@ function Get-BenchKitStepCommand {
     $id = $Step.id
     $exe = ConvertTo-BenchKitArgument -Value $ExePath
     $outputDir = $null
+    $ownConsole = $false
     switch ($Step.kind) {
         'cinebench' {
             $test = Get-BenchKitValue -Object $Step -Name 'test' -Default 'multi'
@@ -55,9 +56,15 @@ function Get-BenchKitStepCommand {
             }
             $min = [int](Get-BenchKitValue -Object $Step -Name 'minDurationSec' -Default 0)
             $tail = if ($min -gt 0) { " g_CinebenchMinimumTestDuration=$min" } else { '' }
-            # Maxon: "To get a proper console log on Windows, you must add an additional command".
-            $file = if ($env:ComSpec) { $env:ComSpec } else { 'cmd.exe' }
-            $arguments = "/d /c start `"parentconsole`" /b /wait $exe $flag$tail"
+            # Cinebench prints its result only to the console it attaches to (Maxon's
+            # start "parentconsole" /b /wait recipe), never to stdout or a file. So it runs
+            # under Helpers\Invoke-CinebenchConsole.ps1 in a hidden console of its own, which
+            # saves that console's text to OutFile. Windows PowerShell, for its console host.
+            $helper = Join-Path -Path (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers') -ChildPath 'Invoke-CinebenchConsole.ps1'
+            $file = '{0}\System32\WindowsPowerShell\v1.0\powershell.exe' -f $(if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\Windows' })
+            $outFile = Join-Path -Path $LogDir -ChildPath "$id.out.txt"
+            $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} -Exe {1} -TestArguments "{2}" -OutFile {3}' -f (ConvertTo-BenchKitArgument -Value $helper), $exe, "$flag$tail", (ConvertTo-BenchKitArgument -Value $outFile)
+            $ownConsole = $true
         }
         'ycruncher-bench' {
             $size = [string](Get-BenchKitValue -Object $Step -Name 'size' -Default '1b')
@@ -84,6 +91,8 @@ function Get-BenchKitStepCommand {
         OutFile          = Join-Path -Path $LogDir -ChildPath "$id.out.txt"
         ErrFile          = Join-Path -Path $LogDir -ChildPath "$id.err.txt"
         OutputDir        = $outputDir
+        # Start in a hidden console of its own, without redirection (the helper writes OutFile).
+        OwnConsole       = $ownConsole
     }
 }
 

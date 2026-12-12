@@ -26,7 +26,17 @@ function Invoke-BenchKitProcess {
         ErrorAction            = 'Stop'
     }
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    $p = Start-Process @start
+    if ((Get-BenchKitValue $Command 'OwnConsole' $false)) {
+        # A hidden console of its own (CreateNoWindow), no redirection: see Get-BenchKitStepCommand.
+        $psi = New-Object -TypeName Diagnostics.ProcessStartInfo
+        $psi.FileName = $Command.FilePath
+        $psi.Arguments = $Command.Arguments
+        $psi.WorkingDirectory = $Command.WorkingDirectory
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $p = [Diagnostics.Process]::Start($psi)
+    }
+    else { $p = Start-Process @start }
     $null = $p.Handle  # Windows PowerShell 5.1 loses ExitCode unless the handle is opened early.
     $timedOut = $false
     $done = $false

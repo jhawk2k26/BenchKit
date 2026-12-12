@@ -74,12 +74,17 @@ Describe 'Get-BenchKitRecipe' {
 }
 
 Describe 'Step commands' {
-    It 'wraps Cinebench in start /b /wait "parentconsole" and quotes paths with spaces' {
+    It 'runs Cinebench through the console-capture helper in its own console, quoting paths with spaces' {
         InModuleScope BenchKit {
             $c = Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'cb'; kind = 'cinebench'; test = 'multi'; minDurationSec = 600 }) -ExePath 'C:\Bench Kit\tools\cinebench\Cinebench.exe' -LogDir 'C:\r'
-            $c.Arguments | Should -Be '/d /c start "parentconsole" /b /wait "C:\Bench Kit\tools\cinebench\Cinebench.exe" g_CinebenchCpuXTest=true g_CinebenchMinimumTestDuration=600'
+            $c.OwnConsole | Should -BeTrue
+            $c.FilePath | Should -Match 'WindowsPowerShell[\\/]v1\.0[\\/]powershell\.exe$'
+            $c.Arguments | Should -Match '-File "?[^"]*Helpers[\\/]Invoke-CinebenchConsole\.ps1"? '
+            $c.Arguments | Should -Match ([regex]::Escape('-Exe "C:\Bench Kit\tools\cinebench\Cinebench.exe" -TestArguments "g_CinebenchCpuXTest=true g_CinebenchMinimumTestDuration=600" -OutFile '))
+            $c.Arguments | Should -Match 'cb\.out\.txt"?$'
             $s = Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'cb'; kind = 'cinebench'; test = 'single'; minDurationSec = 0 }) -ExePath 'C:\cb\Cinebench.exe' -LogDir 'C:\r'
-            $s.Arguments | Should -Match 'g_CinebenchCpu1Test=true$'
+            $s.Arguments | Should -Match '-TestArguments "g_CinebenchCpu1Test=true" '
+            (Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'yc'; kind = 'ycruncher-bench'; size = '1b' }) -ExePath 'C:\yc\y-cruncher.exe' -LogDir 'C:\r').OwnConsole | Should -BeFalse
             { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'cb'; kind = 'cinebench'; test = 'gpu' }) -ExePath 'C:\x.exe' -LogDir 'C:\r' } | Should -Throw '*Unknown Cinebench test*'
         }
     }
@@ -97,6 +102,23 @@ Describe 'Step commands' {
 }
 
 Describe 'Output parsing' {
+    It 'reads the CB line Cinebench 2026 really printed (2026-12-12, i9-13900K)' {
+        InModuleScope BenchKit {
+            # Console buffer text as the helper saves it: padded lines, then any stdout.
+            $text = "`r`n`r`nCB 8665.19 (0.00)" + (' ' * 3) + "`r`n`r`n"
+            (ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ kind = 'cinebench' }) -Text $text).Score.value | Should -Be 8665.19
+        }
+    }
+
+    It 'ships the Cinebench console helper as a standalone script the module does not load' {
+        $helper = Join-Path $repoRoot 'src/BenchKit/Helpers/Invoke-CinebenchConsole.ps1'
+        Test-Path -LiteralPath $helper | Should -BeTrue
+        $errors = $null
+        [System.Management.Automation.Language.Parser]::ParseFile($helper, [ref]$null, [ref]$errors) | Out-Null
+        $errors | Should -BeNullOrEmpty
+        InModuleScope BenchKit { Get-Command -Name Invoke-CinebenchConsole -ErrorAction SilentlyContinue } | Should -BeNullOrEmpty
+    }
+
     It 'reads the last Cinebench CB line, dropping thousands commas' {
         InModuleScope BenchKit -Parameters @{ Text = $cbOut } {
             param($Text)

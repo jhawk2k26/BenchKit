@@ -13,7 +13,7 @@
       "pass": { "noWhea": true, "maxCpuTempC": null, "maxGpuTempC": null },
       "steps": [
         { "id": "idle", "name": "Idle baseline", "kind": "idle", "durationSec": 30 },
-        { "id": "cb-multi", "name": "Cinebench 2026 multi-thread", "kind": "cinebench", "tool": "cinebench", "test": "multi", "minDurationSec": 0, "timeoutSec": 1800 },
+        { "id": "cb-multi", "name": "Cinebench 2026 multi-thread (one pass)", "kind": "cinebench", "tool": "cinebench", "test": "multi", "minDurationSec": 1, "timeoutSec": 1800 },
         { "id": "yc-bench", "name": "y-cruncher 1b", "kind": "ycruncher-bench", "tool": "ycruncher", "size": "1b", "timeoutSec": 1200 },
         { "id": "yc-stress", "name": "y-cruncher stress (5 min)", "kind": "ycruncher-stress", "tool": "ycruncher", "durationSec": 300, "perTestSec": 60, "memory": null, "timeoutSec": 900 }
       ]

@@ -62,3 +62,7 @@ A run writes `results/<stamp>/progress.json` before it changes anything and afte
 - **Aborted** when there was no crash: BenchKit itself was closed or killed.
 
 The result keeps the steps that finished, the peak temperatures up to the last completed step, and an `interrupted` block naming the step it died in. Run tweaks the dead run left in the undo store are undone at the same time. A progress file whose process is still running is left alone.
+
+## How the Cinebench score is captured
+
+Cinebench prints its result (`CB 8665.19 (0.00)`) only to the console it attaches to, as Maxon's `start "parentconsole" /b /wait` recipe sets up. It never writes it to stdout or a file, so redirecting its output gives an empty file. BenchKit therefore runs it through `src/BenchKit/Helpers/Invoke-CinebenchConsole.ps1`, started with Windows PowerShell in a hidden console of its own; after Cinebench exits, the helper saves that console's text as `results/<stamp>/<step>.out.txt`, which the parser reads. A `minDurationSec` of 0 leaves Cinebench's own default minimum (about 10 minutes on the multi test, judging by real runs); the quick recipe uses 1 for a single pass.
