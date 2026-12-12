@@ -2,6 +2,7 @@
 
 ## Unreleased (v2 rewrite)
 
+- Phase 4: WPF window (Tools, Tweaks, Run, Report, Share placeholder) over the module, `BenchKit.ps1` launcher with console commands, `BenchKit.cmd`, `Show-BenchKitGui`.
 - Phase 3: recipes (quick, standard, overnight), Cinebench 2026 and y-cruncher automation, sensor and WHEA capture, result JSON with schema, self-contained HTML report, notes, compare.
 
 ## 1.0.0 - Initial Release

@@ -78,7 +78,7 @@ After each completed run, ask once, clearly and skippably, to share. Show the ex
 - [x] 1 Detect and install. Hardware detection to class. `tools.json`. Install, skip, list via winget or URL.
 - [x] 2 Tweaks. A small reversible set driven by profile (power plan, Game DVR capture, sleep and display timeouts during runs). Detect, apply, undo, restore point.
 - [x] 3 Run and report. Recipes, Cinebench and y-cruncher automation, sensor and WHEA capture, JSON, HTML report, notes, compare.
-- [ ] 4 GUI. One WPF window over the module: Tools, Tweaks, Run, Report, Share. Full CLI parity.
+- [x] 4 GUI. One WPF window over the module: Tools, Tweaks, Run, Report, Share. Full CLI parity.
 - [ ] 5 Fresh-install path. `autounattend.xml` generator, first-logon bootstrap, Ventoy auto_install snippet, docs.
 - [ ] 6 Share, client side. Result schema, sanitizer, Share dialog, POST, outbox. Test against a local mock.
 - [ ] 7 Share, server side. Worker, D1 table, rate limit, daily cap, export route, daily pull-request Action, `baselines.json`, Pages. Test locally; the owner deploys.
