@@ -213,21 +213,38 @@ function Read-BenchKitGuiSavePath {
     if ($dialog.ShowDialog($script:BenchKitGui.Window)) { $dialog.FileName } else { $null }
 }
 
-function Invoke-BenchKitGuiElevate {
+function Invoke-BenchKitElevation {
     <#
     .SYNOPSIS
-    Starts BenchKit.ps1 again elevated (UAC prompt) with the same PowerShell and the
-    same execution policy, then closes this window. Nothing happens if UAC is declined.
+    Starts "BenchKit.ps1 gui" elevated (one UAC prompt) with the same PowerShell and the
+    same execution policy. Returns $true when the elevated window was started, $false
+    when UAC was declined or failed (with a warning).
     #>
     [CmdletBinding()]
+    [OutputType([bool])]
     param()
 
     $exe = (Get-Process -Id $PID).Path
     $launcher = Join-Path -Path (Get-BenchKitRoot) -ChildPath 'BenchKit.ps1'
-    $arguments = @('-NoProfile', '-ExecutionPolicy', [string](Get-ExecutionPolicy), '-File', ('"{0}"' -f $launcher))
+    # ShellExecute with RunAs starts from a fresh environment, so nothing (PSModulePath
+    # included) leaks in from the process that asked.
+    $arguments = @('-NoProfile', '-ExecutionPolicy', [string](Get-ExecutionPolicy), '-File', ('"{0}"' -f $launcher), 'gui')
     try {
         Start-Process -FilePath $exe -ArgumentList $arguments -Verb RunAs -ErrorAction Stop
-        $script:BenchKitGui.Window.Close()
+        $true
     }
-    catch { Write-BenchKitGuiLog "Not restarted: $($_.Exception.Message)" }
+    catch {
+        Write-Warning "Not elevated ($($_.Exception.Message)). BenchKit opens without admin rights: no tweaks, no restore point, no CPU temperatures."
+        $false
+    }
+}
+
+function Invoke-BenchKitGuiElevate {
+    # The window's "Restart as administrator" button.
+    [CmdletBinding()]
+    param()
+
+    $warnings = @()
+    if (Invoke-BenchKitElevation -WarningAction SilentlyContinue -WarningVariable warnings) { $script:BenchKitGui.Window.Close() }
+    else { foreach ($w in $warnings) { Write-BenchKitGuiLog "Not restarted: $w" } }
 }

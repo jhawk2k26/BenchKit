@@ -387,6 +387,33 @@ Describe 'GUI report actions' {
     }
 }
 
+Describe 'GUI elevation' -Skip:($env:OS -ne 'Windows_NT') {
+    BeforeEach {
+        Mock Test-BenchKitAdmin -ModuleName BenchKit { $false }
+        Mock Start-Process -ModuleName BenchKit { }
+        # Never open a window here: the marker proves Show-BenchKitGui got past elevation.
+        Mock Initialize-BenchKitGuiWindow -ModuleName BenchKit { throw 'window opened' }
+    }
+
+    It 'asks for admin once and leaves the opening to the elevated window' {
+        { Show-BenchKitGui } | Should -Not -Throw
+        Should -Invoke Start-Process -ModuleName BenchKit -Times 1 -Exactly -ParameterFilter { $Verb -eq 'RunAs' -and $ArgumentList[-1] -eq 'gui' -and ($ArgumentList -join ' ') -match 'BenchKit\.ps1' }
+        Should -Invoke Initialize-BenchKitGuiWindow -ModuleName BenchKit -Times 0 -Exactly
+    }
+
+    It 'opens unelevated when UAC is declined' {
+        Mock Start-Process -ModuleName BenchKit { throw 'The operation was canceled by the user.' }
+        { Show-BenchKitGui -WarningAction SilentlyContinue } | Should -Throw 'window opened'
+    }
+
+    It 'does not ask when already elevated or with -NoElevate' {
+        { Show-BenchKitGui -NoElevate } | Should -Throw 'window opened'
+        Mock Test-BenchKitAdmin -ModuleName BenchKit { $true }
+        { Show-BenchKitGui } | Should -Throw 'window opened'
+        Should -Invoke Start-Process -ModuleName BenchKit -Times 0 -Exactly
+    }
+}
+
 Describe 'GUI window (Windows, STA)' -Skip:(-not $canShowWpf) {
     BeforeAll {
         # Built once, never shown. The first refresh is not started (no Loaded event).

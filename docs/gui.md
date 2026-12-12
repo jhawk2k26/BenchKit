@@ -20,7 +20,11 @@ One WPF window (`src/BenchKit/Gui/MainWindow.xaml`) over the module. It has no l
 | Report | list results, open or save the HTML report, edit notes, compare two runs | `Get-BenchKitResult`, `Export-BenchKitReport`, `Set-BenchKitResultNote`, `Compare-BenchKitResult` |
 | Share | placeholder, button disabled | none yet (Phase 6). Nothing is uploaded. |
 
-The header shows the detected hardware and class (`Get-BenchKitHardware`, `Get-BenchKitClass`), the version (`Get-BenchKitInfo`) and whether the session is elevated. Tweaks and CPU temperatures need elevation; "Restart as administrator" relaunches the window through a UAC prompt.
+The header shows the detected hardware and class (`Get-BenchKitHardware`, `Get-BenchKitClass`), the version (`Get-BenchKitInfo`) and whether the session is elevated.
+
+Tweaks, the restore point and CPU temperatures (LibreHardwareMonitor's driver) need admin rights, so opening the window unelevated asks once through UAC and reopens it elevated. Decline and it opens without admin; "Restart as administrator" asks again later. `Show-BenchKitGui -NoElevate` (or `.\BenchKit.ps1 gui -NoElevate`) never asks. Elevated, winget installs in machine scope, which is the one scope it allows for portable tools from an admin window.
+
+Why not run unelevated and elevate only the steps that need it: a run needs admin for temperatures from start to end, so it would live in a separate elevated process, and an unelevated window cannot stop or kill an elevated one. Stop, closing the window and the run's cleanup would all depend on cross-process signalling. One prompt up front keeps every job in one process.
 
 Work runs in a background runspace, one job at a time, so the window stays responsive. Stop behaves like Ctrl+C in the console: a run kills its tool, undoes its run tweaks and saves an Aborted result. Closing the window during a job asks first, then waits for that cleanup.
 
