@@ -76,6 +76,7 @@ Describe 'CLI parity' {
             Mock Invoke-BenchKitGuiRun { }
             Mock Invoke-BenchKitGuiReport { }
             Mock Invoke-BenchKitGuiElevate { }
+            Mock Save-BenchKitGuiSetting { }
             Initialize-BenchKitGuiState
             $names = Get-BenchKitGuiControlName -Xaml $Xaml
             foreach ($name in @(Get-BenchKitGuiClickName) + 'TweaksScope', 'RunRecipe', 'ReportGrid', 'Loaded', 'Tick') {
@@ -414,9 +415,64 @@ Describe 'GUI elevation' -Skip:($env:OS -ne 'Windows_NT') {
     }
 }
 
+Describe 'GUI theme' {
+    BeforeAll { Mock Get-BenchKitGuiSettingPath -ModuleName BenchKit { 'TestDrive:\gui.json' } }
+    AfterEach { Remove-Item -LiteralPath 'TestDrive:\gui.json' -ErrorAction SilentlyContinue }
+
+    It 'has a dark and a light palette with exactly the brushes the window uses' {
+        InModuleScope BenchKit -Parameters @{ Xaml = $xamlText } {
+            param($Xaml)
+            $dark = Get-BenchKitGuiPalette -Name Dark
+            $light = Get-BenchKitGuiPalette -Name Light
+            @($light.Keys) | Should -Be @($dark.Keys)
+            $used = @([regex]::Matches($Xaml, '\{DynamicResource (\w+)\}') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+            foreach ($key in $used) { $dark.Contains($key) | Should -BeTrue -Because "$key is used in the XAML" }
+            # The XAML's built-in brushes are the dark ones, so the window is dark even before the theme code runs.
+            foreach ($key in $dark.Keys) { $Xaml | Should -Match ('x:Key="{0}" Color="{1}"' -f $key, $dark[$key]) }
+        }
+    }
+
+    It 'keeps template parts out of the window''s control names' {
+        InModuleScope BenchKit -Parameters @{ Xaml = $xamlText } {
+            param($Xaml)
+            $names = Get-BenchKitGuiControlName -Xaml $Xaml
+            $names | Should -Contain 'ThemeLight'
+            $names | Should -Not -Contain 'PART_Track'
+            $names | Should -Not -Contain 'Bd'
+        }
+    }
+
+    It 'is dark by default, reads a saved light theme and ignores a broken file' {
+        InModuleScope BenchKit {
+            (Get-BenchKitGuiSetting).Theme | Should -Be 'Dark'
+            Save-BenchKitGuiSetting -Theme Light
+            (Get-BenchKitGuiSetting).Theme | Should -Be 'Light'
+            Set-Content -LiteralPath 'TestDrive:\gui.json' -Value '{ not json'
+            (Get-BenchKitGuiSetting).Theme | Should -Be 'Dark'
+            Set-Content -LiteralPath 'TestDrive:\gui.json' -Value '{ "theme": "purple" }'
+            (Get-BenchKitGuiSetting).Theme | Should -Be 'Dark'
+        }
+    }
+
+    It 'flips the theme from the toggle and remembers it' {
+        InModuleScope BenchKit {
+            Initialize-BenchKitGuiState
+            $script:BenchKitGui.Theme | Should -Be 'Dark'
+            Invoke-BenchKitGuiCommand -Name 'ThemeLight'
+            $script:BenchKitGui.Theme | Should -Be 'Light'
+            (Get-BenchKitGuiSetting).Theme | Should -Be 'Light'
+            Invoke-BenchKitGuiCommand -Name 'ThemeLight'
+            (Get-BenchKitGuiSetting).Theme | Should -Be 'Dark'
+            ($script:BenchKitGui.Log -join "`n") | Should -Not -Match 'ERROR'
+        }
+    }
+}
+
 Describe 'GUI window (Windows, STA)' -Skip:(-not $canShowWpf) {
     BeforeAll {
         # Built once, never shown. The first refresh is not started (no Loaded event).
+        # The theme setting goes to TestDrive, never to the real state folder.
+        Mock Get-BenchKitGuiSettingPath -ModuleName BenchKit { 'TestDrive:\gui.json' }
         InModuleScope BenchKit { Initialize-BenchKitGuiWindow }
     }
     AfterAll {
@@ -471,6 +527,24 @@ Describe 'GUI window (Windows, STA)' -Skip:(-not $canShowWpf) {
             (Get-BenchKitGuiRecipe).Id | Should -Be 'standard'
             $c.RunSteps.Items.Count | Should -Be @((Get-BenchKitRecipe -Id standard -Class $Class).Steps).Count
             $c.RunRecipeText.Text | Should -Not -BeNullOrEmpty
+        }
+    }
+
+    It 'opens dark and repaints light from the Light mode check box' {
+        InModuleScope BenchKit {
+            $gui = $script:BenchKitGui
+            $c = $gui.Controls
+            $c.ThemeLight.IsChecked | Should -BeFalse
+            $gui.Window.Resources['BkBg'].Color.ToString() | Should -Be '#FF1E1F22'
+            $click = New-Object -TypeName Windows.RoutedEventArgs -ArgumentList ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)
+            $c.ThemeLight.IsChecked = $true
+            $c.ThemeLight.RaiseEvent($click)
+            $gui.Window.Resources['BkBg'].Color.ToString() | Should -Be '#FFF3F3F3'
+            (Get-BenchKitGuiSetting).Theme | Should -Be 'Light'
+            $c.ThemeLight.IsChecked = $false
+            $c.ThemeLight.RaiseEvent($click)
+            $gui.Window.Resources['BkBg'].Color.ToString() | Should -Be '#FF1E1F22'
+            (Get-BenchKitGuiSetting).Theme | Should -Be 'Dark'
         }
     }
 
