@@ -1,0 +1,22 @@
+# Line endings. The repository stores LF; checkouts and `git archive` (the release zip,
+# build/Build-Release.ps1) get CRLF for everything Windows runs or reads, whatever
+# core.autocrlf is. cmd.exe misreads labels and blocks in LF batch files.
+* text=auto
+
+*.cmd   text eol=crlf
+*.bat   text eol=crlf
+*.ps1   text eol=crlf
+*.psm1  text eol=crlf
+*.psd1  text eol=crlf
+*.xaml  text eol=crlf
+
+# Shipped data, docs and license: CRLF so they open cleanly in Notepad from the zip.
+/data/**        text eol=crlf
+/schema/**      text eol=crlf
+/docs/**/*.md   text eol=crlf
+/README.md      text eol=crlf
+/CHANGELOG.md   text eol=crlf
+/LICENSE        text eol=crlf
+
+*.png   binary
+*.zip   binary
