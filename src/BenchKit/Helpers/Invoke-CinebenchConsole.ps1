@@ -12,7 +12,7 @@ own console screen buffer and writes that to OutFile.
 Cinebench stays open after printing its score (seen for real 2026-12-13: BenchKit waited
 until John closed the window), so once a "CB <score>" line is on screen this script waits
 a few seconds and closes Cinebench itself.
-Exit code: Cinebench's, or 0 when the score was read and this script closed Cinebench.
+Exit code: Cinebench's, or 0 once a score was printed (closed by this script, or a crash on exit).
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'No output is written')]
 param(
@@ -71,6 +71,12 @@ $code = if ($closed) { 0 } else { $cmd.WaitForExit(); $cmd.ExitCode }
 
 $text = Read-ConsoleText
 if ($closed) { $text.Add('BenchKit closed Cinebench after it printed its score.') }
+elseif ($code -ne 0 -and (($text -join "`n") -match '(?m)^\s*CB\s+[\d.,]+')) {
+    # Seen for real 2026-12-13: Cinebench printed "CB 8467.89" and then crashed on its way
+    # out (0xC0000005). The score is complete by then, so the step should not fail for it.
+    $text.Add("Cinebench exited with code $code after printing its score; the score is kept.")
+    $code = 0
+}
 # Whatever did reach stdout too, in case a later Cinebench build prints there.
 if (Test-Path -LiteralPath $stdout) { $text.Add([IO.File]::ReadAllText($stdout)) }
 [IO.File]::WriteAllText($OutFile, ($text -join "`r`n"), (New-Object -TypeName Text.UTF8Encoding -ArgumentList $false))
