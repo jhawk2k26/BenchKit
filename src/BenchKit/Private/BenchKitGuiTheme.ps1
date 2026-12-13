@@ -83,10 +83,14 @@ function Set-BenchKitGuiTheme {
     $gui.Theme = $Name
     if (-not $gui.Window) { return }
     $palette = Get-BenchKitGuiPalette -Name $Name
+    $converter = New-Object -TypeName Windows.Media.BrushConverter
     foreach ($key in $palette.Keys) {
-        $brush = New-Object -TypeName Windows.Media.SolidColorBrush -ArgumentList ([Windows.Media.ColorConverter]::ConvertFromString($palette[$key]))
+        # BrushConverter gives a SolidColorBrush. (New-Object SolidColorBrush with a Color
+        # argument stored the Color itself, which WPF refuses as a Background.)
+        [Windows.Media.Brush]$brush = $converter.ConvertFromString($palette[$key])
         $brush.Freeze()
-        $gui.Window.Resources[$key] = $brush
+        $gui.Window.Resources.Remove($key)
+        $gui.Window.Resources.Add($key, $brush)
     }
     Set-BenchKitGuiTitleBar -Dark ($Name -eq 'Dark')
 }

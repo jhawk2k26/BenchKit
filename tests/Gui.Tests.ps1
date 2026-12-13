@@ -416,8 +416,12 @@ Describe 'GUI elevation' -Skip:($env:OS -ne 'Windows_NT') {
 }
 
 Describe 'GUI theme' {
-    BeforeAll { Mock Get-BenchKitGuiSettingPath -ModuleName BenchKit { 'TestDrive:\gui.json' } }
-    AfterEach { Remove-Item -LiteralPath 'TestDrive:\gui.json' -ErrorAction SilentlyContinue }
+    BeforeAll {
+        # A real file system path: TestDrive:\ paths did not round-trip on the Windows runner.
+        $settingsFile = Join-Path $TestDrive 'gui.json'
+        Mock Get-BenchKitGuiSettingPath -ModuleName BenchKit { $settingsFile }
+    }
+    AfterEach { Remove-Item -LiteralPath $settingsFile -ErrorAction SilentlyContinue }
 
     It 'has a dark and a light palette with exactly the brushes the window uses' {
         InModuleScope BenchKit -Parameters @{ Xaml = $xamlText } {
@@ -443,13 +447,16 @@ Describe 'GUI theme' {
     }
 
     It 'is dark by default, reads a saved light theme and ignores a broken file' {
-        InModuleScope BenchKit {
+        InModuleScope BenchKit -Parameters @{ File = $settingsFile } {
+            param($File)
+            Get-BenchKitGuiSettingPath | Should -Be $File
             (Get-BenchKitGuiSetting).Theme | Should -Be 'Dark'
             Save-BenchKitGuiSetting -Theme Light
+            Get-Content -LiteralPath $File -Raw | Should -Match '"theme":\s*"Light"'
             (Get-BenchKitGuiSetting).Theme | Should -Be 'Light'
-            Set-Content -LiteralPath 'TestDrive:\gui.json' -Value '{ not json'
+            Set-Content -LiteralPath $File -Value '{ not json'
             (Get-BenchKitGuiSetting).Theme | Should -Be 'Dark'
-            Set-Content -LiteralPath 'TestDrive:\gui.json' -Value '{ "theme": "purple" }'
+            Set-Content -LiteralPath $File -Value '{ "theme": "purple" }'
             (Get-BenchKitGuiSetting).Theme | Should -Be 'Dark'
         }
     }
@@ -472,7 +479,8 @@ Describe 'GUI window (Windows, STA)' -Skip:(-not $canShowWpf) {
     BeforeAll {
         # Built once, never shown. The first refresh is not started (no Loaded event).
         # The theme setting goes to TestDrive, never to the real state folder.
-        Mock Get-BenchKitGuiSettingPath -ModuleName BenchKit { 'TestDrive:\gui.json' }
+        $settingsFile = Join-Path $TestDrive 'gui.json'
+        Mock Get-BenchKitGuiSettingPath -ModuleName BenchKit { $settingsFile }
         InModuleScope BenchKit { Initialize-BenchKitGuiWindow }
     }
     AfterAll {
