@@ -52,24 +52,34 @@ function Read-ConsoleText {
 $cmd = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -ArgumentList ('/d /c ""{0}""' -f $batch) -NoNewWindow -PassThru
 $null = $cmd.Handle  # keeps ExitCode readable on Windows PowerShell 5.1
 $closed = $false
-while (-not $cmd.WaitForExit(2000)) {
-    if (((Read-ConsoleText) -join "`n") -match '(?m)^\s*CB\s+[\d.,]+') {
-        # Give it a moment to finish writing, then close it: it would sit there until someone did.
-        if (-not $cmd.WaitForExit(5000)) {
-            Get-Process -ErrorAction SilentlyContinue | Where-Object {
-                $path = $null
-                try { $path = $_.Path } catch { $path = $null }
-                $path -and $path -eq $Exe
-            } | ForEach-Object { $null = & "$env:SystemRoot\System32\taskkill.exe" /PID $_.Id /T /F 2>&1 }
-            $null = $cmd.WaitForExit(15000)
-            $closed = $true
+$note = $null
+try {
+    while (-not $cmd.WaitForExit(2000)) {
+        if (((Read-ConsoleText) -join "`n") -match '(?m)^\s*CB\s+[\d.,]+') {
+            # Give it a moment to finish writing, then close it: it would sit there until someone did.
+            if (-not $cmd.WaitForExit(5000)) {
+                # Everything running from Cinebench's folder. Stop-Process, not taskkill: on
+                # Windows PowerShell 5.1 with ErrorActionPreference Stop, taskkill's stderr
+                # ("could not be terminated") became a terminating error and this script died
+                # with exit 1 before writing OutFile (seen for real 2026-12-13).
+                $folder = [IO.Path]::GetDirectoryName($Exe).TrimEnd('\') + '\'
+                Get-Process -ErrorAction SilentlyContinue | Where-Object {
+                    $path = $null
+                    try { $path = $_.Path } catch { $path = $null }
+                    $path -and $path.StartsWith($folder, [StringComparison]::OrdinalIgnoreCase)
+                } | Stop-Process -Force -ErrorAction SilentlyContinue
+                $null = $cmd.WaitForExit(15000)
+                $closed = $true
+            }
+            break
         }
-        break
     }
 }
-$code = if ($closed) { 0 } else { $cmd.WaitForExit(); $cmd.ExitCode }
+catch { $note = "BenchKit hit an error while watching Cinebench: $($_.Exception.Message)" }
+$code = if ($closed) { 0 } elseif ($cmd.WaitForExit(30000)) { $cmd.ExitCode } else { 1 }
 
 $text = Read-ConsoleText
+if ($note) { $text.Add($note) }
 if ($closed) { $text.Add('BenchKit closed Cinebench after it printed its score.') }
 elseif ($code -ne 0 -and (($text -join "`n") -match '(?m)^\s*CB\s+[\d.,]+')) {
     # Seen for real 2026-12-13: Cinebench printed "CB 8467.89" and then crashed on its way
