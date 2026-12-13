@@ -20,6 +20,11 @@ function Invoke-BenchKitRun {
     Afterwards -AfterRun Ask (the default, in a console) asks: restart them, keep them off
     (until you restart them or Windows restarts; nothing is disabled) or run again.
 
+    Sharing: a run first retries the outbox (results you pressed Share on that could not
+    be sent). After a finished run, -Share Ask (the default, in a console, once a submit
+    URL is set) shows the exact share JSON and asks once: Share, Not now or Never ask.
+    Nothing is sent without that yes. -Share Never skips the question.
+
     .EXAMPLE
     Invoke-BenchKitRun -WhatIf
 
@@ -53,7 +58,11 @@ function Invoke-BenchKitRun {
         # What to do with closed apps afterwards. Ask works in a console; elsewhere it acts as
         # KeepOff. Later does nothing and says nothing (the GUI asks by itself).
         [ValidateSet('Ask', 'Restart', 'KeepOff', 'Later')]
-        [string]$AfterRun = 'Ask'
+        [string]$AfterRun = 'Ask',
+
+        # Ask (console only) whether to share the result afterwards, or Never.
+        [ValidateSet('Ask', 'Never')]
+        [string]$Share = 'Ask'
     )
 
     if (-not $Class) { $Class = Get-BenchKitClass }
@@ -80,6 +89,13 @@ function Invoke-BenchKitRun {
     }
     # A run that died (crash, power loss, closed console) left a progress file and maybe run tweaks.
     foreach ($line in @(Resolve-BenchKitInterruptedRun)) { Write-Warning $line }
+    # Results the user already chose to share that could not be sent last time.
+    try {
+        foreach ($o in @(Send-BenchKitOutbox -Confirm:$false -WarningAction SilentlyContinue)) {
+            if ($o.Status -eq 'Queued') { Write-Verbose "Outbox: $($o.Name) $($o.Message)" } else { Write-Warning "Outbox: $($o.Name) $($o.Status). $($o.Message)" }
+        }
+    }
+    catch { Write-Warning "Outbox not retried: $($_.Exception.Message)" }
     foreach ($m in $missing) { Write-Warning "$m is not installed; its steps will be skipped. Install-BenchKitTool -Id $m" }
     $background = $null
     if ($CloseBackground -or $BackgroundId) { $background = Close-BenchKitRunBackground -Id $BackgroundId }
@@ -172,7 +188,10 @@ function Invoke-BenchKitRun {
 
     # Apps BenchKit closed (in this run or an earlier one) and has not restored.
     $pending = @(Read-BenchKitBackgroundStore | ForEach-Object { [string]$_.name })
-    if (-not $pending -or $AfterRun -eq 'Later') { return }
+    if (-not $pending -or $AfterRun -eq 'Later') {
+        Request-BenchKitRunShare -Result $result -Share $Share
+        return
+    }
     $choice = $AfterRun
     if ($choice -eq 'Ask') { $choice = if (Test-BenchKitInteractive) { Read-BenchKitBackgroundChoice -Name $pending } else { 'KeepOff' } }
     switch ($choice) {
@@ -184,8 +203,11 @@ function Invoke-BenchKitRun {
         }
         'KeepOff' { Write-Warning ('Still closed: {0}. They stay off only until you restart them (Start-BenchKitBackgroundApp) or Windows restarts. Nothing was disabled.' -f ($pending -join ', ')) }
         'Again' {
-            $again = @{ Recipe = $Recipe; Class = $Class; Notes = $Notes; NoTweaks = $NoTweaks; OpenReport = $OpenReport; AfterRun = $AfterRun; Confirm = $false }
+            Request-BenchKitRunShare -Result $result -Share $Share
+            $again = @{ Recipe = $Recipe; Class = $Class; Notes = $Notes; NoTweaks = $NoTweaks; OpenReport = $OpenReport; AfterRun = $AfterRun; Share = $Share; Confirm = $false }
             Invoke-BenchKitRun @again
+            return
         }
     }
+    Request-BenchKitRunShare -Result $result -Share $Share
 }

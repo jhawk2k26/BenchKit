@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/jhawk2k26/BenchKit/schema/result.schema.json",
   "title": "BenchKit run result",
-  "description": "results/<timestamp>.json written by Invoke-BenchKitRun. Local file; the shareable, sanitized form comes in Phase 6.",
+  "description": "results/<timestamp>.json written by Invoke-BenchKitRun. Local file. What Share sends is the sanitized subset in share.schema.json.",
   "type": "object",
   "definitions": {
     "sessionLoad": {
@@ -42,7 +42,7 @@
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
-          "kind": { "enum": ["idle", "cinebench", "ycruncher-bench", "ycruncher-stress"] },
+          "kind": { "enum": ["idle", "cinebench", "ycruncher-bench", "ycruncher-stress", "furmark-bench", "furmark-stress", "blender"] },
           "tool": { "type": ["string", "null"] },
           "settings": { "type": "object" },
           "status": { "enum": ["Pass", "Fail", "Skipped", "Unknown"] },

@@ -51,9 +51,10 @@ Describe 'GUI window definition' {
         foreach ($tab in 'TabTools', 'TabTweaks', 'TabBackground', 'TabRun', 'TabReport', 'TabShare') { $xamlText | Should -Match "x:Name=`"$tab`"" }
     }
 
-    It 'ships the Share tab disabled: nothing can be sent yet' {
-        $xamlText | Should -Match 'x:Name="ShareButton"[^>]*IsEnabled="False"'
-        InModuleScope BenchKit { Get-BenchKitGuiClickName | Should -Not -Contain 'ShareButton' }
+    It 'has a Share tab that shows the JSON read-only and a share offer on the Run tab that starts hidden' {
+        $xamlText | Should -Match 'x:Name="ShareJson"[^>]*IsReadOnly="True"'
+        $xamlText | Should -Match 'x:Name="SharePromptPanel"[^>]*Visibility="Collapsed"'
+        InModuleScope BenchKit { Get-BenchKitGuiClickName | Should -Contain 'ShareButton' }
     }
 }
 
@@ -77,6 +78,7 @@ Describe 'CLI parity' {
             Mock Invoke-BenchKitGuiReport { }
             Mock Invoke-BenchKitGuiElevate { }
             Mock Invoke-BenchKitGuiBackground { }
+            Mock Invoke-BenchKitGuiShare { }
             Mock Save-BenchKitGuiSetting { }
             Initialize-BenchKitGuiState
             $names = Get-BenchKitGuiControlName -Xaml $Xaml
@@ -509,7 +511,8 @@ Describe 'GUI window (Windows, STA)' -Skip:(-not $canShowWpf) {
             $c.ToolsGrid.Items.Count | Should -Be 1
             $c.InfoText.Text | Should -Match '^BenchKit \d'
             $c.AdminText.Text | Should -Not -BeNullOrEmpty
-            $c.ShareButton.IsEnabled | Should -BeFalse
+            $c.ShareJson.IsReadOnly | Should -BeTrue
+            $c.SharePromptPanel.Visibility | Should -Be 'Collapsed'
             $c.StopButton.IsEnabled | Should -BeFalse
             $c.AfterRunPanel.Visibility | Should -Be 'Collapsed'
             Import-BenchKitGuiBackground -Kind Apps -Item @([pscustomobject]@{ Id = 'a'; Name = 'A'; Impact = 'High'; Source = 'Tray'; CpuPct = 9; RamMB = 1; DiskMBps = 0; GpuPct = $null; Processes = 1; Note = ''; Suggested = $true })

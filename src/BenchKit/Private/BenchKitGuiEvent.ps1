@@ -32,7 +32,7 @@ function Invoke-BenchKitGuiCommand {
             'RunStart' { Invoke-BenchKitGuiRun }
             'StopButton' { Request-BenchKitGuiJobStop }
             'ReportRefresh' { Invoke-BenchKitGuiRefresh -What Results }
-            'ReportGrid' { Invoke-BenchKitGuiReport -Action Select }
+            'ReportGrid' { Invoke-BenchKitGuiReport -Action Select; Invoke-BenchKitGuiShare -Action Select }
             'ReportOpen' { Invoke-BenchKitGuiReport -Action Open }
             'ReportSaveAs' { Invoke-BenchKitGuiReport -Action SaveAs }
             'ReportOpenFolder' { Invoke-BenchKitGuiReport -Action Folder }
@@ -46,10 +46,16 @@ function Invoke-BenchKitGuiCommand {
             'AfterRestart' { Invoke-BenchKitGuiBackground -Action Restore }
             'AfterKeepOff' { Invoke-BenchKitGuiBackground -Action KeepOff }
             'AfterRunAgain' { Invoke-BenchKitGuiRun -Again }
+            'ShareButton' { Invoke-BenchKitGuiShare -Action Send }
+            'ShareRefresh' { Invoke-BenchKitGuiShare -Action Status }
+            'ShareOutboxSend' { Invoke-BenchKitGuiShare -Action Outbox }
+            'ShareAskAfterRun' { Invoke-BenchKitGuiShare -Action Ask }
+            'ShareReview' { Invoke-BenchKitGuiShare -Action Review }
+            'ShareDismiss' { Invoke-BenchKitGuiShare -Action Dismiss }
             'ElevateButton' { Invoke-BenchKitGuiElevate }
             'ThemeLight' { Switch-BenchKitGuiTheme }
             'LogClear' { $gui.Log.Clear(); if ($gui.Controls['LogBox']) { $gui.Controls['LogBox'].Clear() } }
-            'Loaded' { Invoke-BenchKitGuiRefresh -What Tools, Tweaks, Recipes, Results, Closed -Recover }
+            'Loaded' { Invoke-BenchKitGuiRefresh -What Tools, Tweaks, Recipes, Results, Closed -Recover; Invoke-BenchKitGuiShare -Action Status }
             'Tick' { Sync-BenchKitGuiJob }
             default { Write-BenchKitGuiLog "No action is wired to '$Name'." }
         }
@@ -68,6 +74,7 @@ function Get-BenchKitGuiClickName {
         'RunPreview', 'RunStart', 'StopButton',
         'ReportRefresh', 'ReportOpen', 'ReportSaveAs', 'ReportOpenFolder', 'ReportSaveNote', 'ReportCompare',
         'BackgroundScan', 'BackgroundPreview', 'BackgroundClose', 'BackgroundKill', 'BackgroundRestore', 'AfterRestart', 'AfterKeepOff', 'AfterRunAgain',
+        'ShareButton', 'ShareRefresh', 'ShareOutboxSend', 'ShareAskAfterRun', 'ShareReview', 'ShareDismiss',
         'ElevateButton', 'LogClear', 'ThemeLight')
 }
 

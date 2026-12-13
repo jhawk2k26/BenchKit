@@ -503,6 +503,16 @@
               </StackPanel>
             </StackPanel>
           </Border>
+          <Border x:Name="SharePromptPanel" DockPanel.Dock="Bottom" Visibility="Collapsed" BorderBrush="{DynamicResource BkAccent}" BorderThickness="1" Padding="8" Margin="0,0,0,8">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="ShareReview" Content="Review and share" FontWeight="SemiBold"/>
+                <Button x:Name="ShareDismiss" Content="No thanks"/>
+              </StackPanel>
+              <TextBlock x:Name="SharePromptText" VerticalAlignment="Center" TextWrapping="Wrap"
+                         Text="Share this result so people with the same hardware can see what normal looks like? You see the exact JSON first; nothing is sent until you press Share."/>
+            </DockPanel>
+          </Border>
           <DockPanel DockPanel.Dock="Bottom" Margin="0,0,0,8">
             <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,6,0" Text="Notes for this run:"/>
             <TextBox x:Name="RunNotes"/>
@@ -570,13 +580,22 @@
         </DockPanel>
       </TabItem>
 
-      <!-- Share (client arrives in Phase 6) -->
+      <!-- Share: the exact sanitized JSON for the run picked on the Report tab; sent only on Share. -->
       <TabItem x:Name="TabShare" Header="Share">
-        <StackPanel Margin="8">
-          <TextBlock x:Name="ShareText" TextWrapping="Wrap"
-                     Text="Sharing is not built yet. When it is, this tab will show the exact sanitized JSON for a result and send it only when you press Share. Until then BenchKit uploads nothing: this build contains no code that sends results anywhere."/>
-          <Button x:Name="ShareButton" Content="Share" HorizontalAlignment="Left" Margin="0,10,0,0" IsEnabled="False"/>
-        </StackPanel>
+        <DockPanel Margin="8">
+          <TextBlock x:Name="ShareText" DockPanel.Dock="Top" TextWrapping="Wrap"
+                     Text="Nothing leaves this PC unless you press Share. Below is exactly what would be sent for the run picked on the Report tab: hardware model names, class, recipe, scores, statuses and peak temperatures. No notes, file paths, user or PC name, serial numbers or addresses. The server keeps this JSON and nothing else (no IP address, no account). Accepted results become part of a public dataset after the maintainer reviews them."/>
+          <TextBlock x:Name="ShareResultText" DockPanel.Dock="Top" Margin="0,8,0,0" FontWeight="SemiBold" TextWrapping="Wrap" Text="Pick a run on the Report tab."/>
+          <TextBlock x:Name="ShareStatusText" DockPanel.Dock="Top" Margin="0,2,0,6" Foreground="{DynamicResource BkMuted}" TextWrapping="Wrap" Text=""/>
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button x:Name="ShareButton" Content="Share this JSON" FontWeight="SemiBold"/>
+            <Button x:Name="ShareRefresh" Content="Refresh"/>
+            <Button x:Name="ShareOutboxSend" Content="Send outbox now"/>
+            <CheckBox x:Name="ShareAskAfterRun" Content="After each run, offer to share it" IsChecked="True"/>
+          </StackPanel>
+          <TextBox x:Name="ShareJson" IsReadOnly="True" FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap"
+                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Text=""/>
+        </DockPanel>
       </TabItem>
     </TabControl>
   </DockPanel>

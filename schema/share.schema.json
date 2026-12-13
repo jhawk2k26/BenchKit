@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/jhawk2k26/BenchKit/schema/share.schema.json",
+  "title": "BenchKit shared result",
+  "description": "What Share sends (ConvertTo-BenchKitShare). Built from a whitelist of a result's fields. No notes, messages, reasons, file paths, user or PC names, serials, addresses, WHEA event text, app names or time of day. The server (Phase 7) should validate against this and reject anything else.",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "num": { "type": ["number", "null"] },
+    "text": { "type": ["string", "null"], "maxLength": 96, "pattern": "^[\\x20-\\x7E]*$" },
+    "token": { "type": "string", "maxLength": 48, "pattern": "^[A-Za-z0-9._:+ -]*$" },
+    "load": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": { "cpuPct": { "$ref": "#/definitions/num" }, "ramMB": { "$ref": "#/definitions/num" } }
+    }
+  },
+  "required": ["shareSchemaVersion", "submissionId", "benchkitVersion", "runDate", "status", "recipe", "class", "hardware", "steps", "sensors", "whea", "tweaks", "background"],
+  "properties": {
+    "shareSchemaVersion": { "const": 1 },
+    "submissionId": { "type": "string", "pattern": "^[0-9a-f]{32}$", "description": "SHA-256 prefix of the run's start time, recipe, class and CPU name. Same result, same id; the server drops repeats." },
+    "benchkitVersion": { "$ref": "#/definitions/token" },
+    "runDate": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "UTC date only." },
+    "status": { "enum": ["Pass", "Fail", "Incomplete"] },
+    "recipe": {
+      "type": "object", "additionalProperties": false, "required": ["id", "overridden"],
+      "properties": { "id": { "$ref": "#/definitions/token" }, "overridden": { "type": "boolean" } }
+    },
+    "class": {
+      "type": "object", "additionalProperties": false, "required": ["id"],
+      "properties": { "id": { "$ref": "#/definitions/token" } }
+    },
+    "hardware": {
+      "type": "object", "additionalProperties": false,
+      "required": ["cpuName", "cpuVendor", "cores", "threads", "pCores", "eCores", "hybrid", "x3d", "formFactor", "gpus"],
+      "properties": {
+        "cpuName": { "$ref": "#/definitions/text" },
+        "cpuVendor": { "$ref": "#/definitions/text" },
+        "cores": { "$ref": "#/definitions/num" },
+        "threads": { "$ref": "#/definitions/num" },
+        "pCores": { "$ref": "#/definitions/num" },
+        "eCores": { "$ref": "#/definitions/num" },
+        "hybrid": { "type": "boolean" },
+        "x3d": { "$ref": "#/definitions/text" },
+        "formFactor": { "$ref": "#/definitions/text" },
+        "gpus": {
+          "type": "array", "maxItems": 4,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "properties": { "name": { "$ref": "#/definitions/text" }, "vendor": { "$ref": "#/definitions/text" }, "generation": { "$ref": "#/definitions/text" } }
+          }
+        }
+      }
+    },
+    "steps": {
+      "type": "array", "maxItems": 64,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "kind", "status", "score", "durationSec"],
+        "properties": {
+          "id": { "$ref": "#/definitions/token" },
+          "kind": { "$ref": "#/definitions/token" },
+          "tool": { "type": ["string", "null"], "maxLength": 32, "pattern": "^[A-Za-z0-9._-]*$" },
+          "settings": {
+            "type": "object",
+            "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9]{0,31}$" },
+            "additionalProperties": {
+              "anyOf": [
+                { "type": ["number", "boolean"] },
+                { "type": "string", "maxLength": 32, "pattern": "^[A-Za-z0-9 ._:+-]*$" },
+                { "type": "array", "maxItems": 16, "items": { "type": "string", "maxLength": 32, "pattern": "^[A-Za-z0-9 ._:+-]*$" } }
+              ]
+            }
+          },
+          "status": { "enum": ["Pass", "Fail", "Skipped", "Unknown"] },
+          "score": {
+            "type": ["object", "null"], "additionalProperties": false,
+            "required": ["value", "unit", "higherIsBetter"],
+            "properties": { "value": { "type": "number" }, "unit": { "$ref": "#/definitions/token" }, "higherIsBetter": { "type": "boolean" } }
+          },
+          "durationSec": { "$ref": "#/definitions/num" },
+          "peakCpuTempC": { "$ref": "#/definitions/num" },
+          "peakGpuTempC": { "$ref": "#/definitions/num" }
+        }
+      }
+    },
+    "sensors": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "source": { "$ref": "#/definitions/token" },
+        "peakCpuTempC": { "$ref": "#/definitions/num" },
+        "peakGpuTempC": { "$ref": "#/definitions/num" },
+        "minPerfLimitPct": { "$ref": "#/definitions/num" },
+        "gpu": {
+          "type": ["object", "null"], "additionalProperties": false,
+          "properties": {
+            "peakCoreTempC": { "$ref": "#/definitions/num" }, "peakHotSpotC": { "$ref": "#/definitions/num" }, "peakMemoryTempC": { "$ref": "#/definitions/num" },
+            "peakPowerW": { "$ref": "#/definitions/num" }, "peakCoreClockMHz": { "$ref": "#/definitions/num" }, "peakLoadPct": { "$ref": "#/definitions/num" }
+          }
+        }
+      }
+    },
+    "whea": {
+      "type": "object", "additionalProperties": false, "required": ["readable", "count"],
+      "properties": { "readable": { "type": "boolean" }, "count": { "type": "integer", "minimum": 0 } }
+    },
+    "tweaks": { "type": "array", "maxItems": 32, "items": { "$ref": "#/definitions/token" } },
+    "background": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "properties": { "closedCount": { "type": "integer", "minimum": 0 }, "loadBefore": { "$ref": "#/definitions/load" }, "loadAfter": { "$ref": "#/definitions/load" } }
+    }
+  }
+}
