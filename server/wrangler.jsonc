@@ -15,8 +15,8 @@
     {
       "binding": "DB",
       "database_name": "benchkit-share",
-      // Replace with the id printed by: npx wrangler d1 create benchkit-share
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Created 2026-12-13 on the owner's account (wrangler d1 create benchkit-share prints a new one).
+      "database_id": "05497918-6828-4733-bd3e-04d5cb72c90a",
       "migrations_dir": "migrations"
     }
   ],

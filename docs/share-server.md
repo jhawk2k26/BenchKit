@@ -54,9 +54,10 @@ On the Cloudflare account that should own it. The free Workers plan covers this.
 cd server
 npm ci
 npx wrangler login
-npx wrangler d1 create benchkit-share
-#   copy the printed database_id into wrangler.jsonc (d1_databases[0].database_id)
-npx wrangler d1 migrations apply benchkit-share --remote
+# Already done on 2026-12-13: database benchkit-share created (id in wrangler.jsonc) and
+# migration 0001 applied. On a fresh account instead run:
+#   npx wrangler d1 create benchkit-share     (put the printed id in wrangler.jsonc)
+#   npx wrangler d1 migrations apply benchkit-share --remote
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 #   keep that token; paste it at the next prompt and again into GitHub below
 npx wrangler secret put EXPORT_TOKEN
