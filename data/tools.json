@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "verified": "2026-12-11",
+  "tools": [
+    {
+      "id": "occt", "name": "OCCT Personal", "category": "stress",
+      "source": "winget", "wingetId": "OCBase.OCCT.Personal",
+      "recommended": true, "automatable": false,
+      "license": "Proprietary (free Personal edition)", "commercialUse": false
+    },
+    {
+      "id": "hwinfo", "name": "HWiNFO", "category": "monitor",
+      "source": "winget", "wingetId": "REALiX.HWiNFO",
+      "recommended": true, "automatable": false,
+      "license": "Proprietary (free for personal, non-commercial use)", "commercialUse": false
+    },
+    {
+      "id": "afterburner", "name": "MSI Afterburner", "category": "gpu",
+      "source": "winget", "wingetId": "Guru3D.Afterburner",
+      "recommended": false, "automatable": false,
+      "license": "Freeware", "commercialUse": "unverified"
+    },
+    {
+      "id": "rtss", "name": "RivaTuner Statistics Server", "category": "gpu",
+      "source": "winget", "wingetId": "Guru3D.RTSS",
+      "recommended": false, "automatable": false,
+      "license": "Freeware", "commercialUse": "unverified"
+    },
+    {
+      "id": "cpuz", "name": "CPU-Z", "category": "info",
+      "source": "winget", "wingetId": "CPUID.CPU-Z",
+      "recommended": true, "automatable": false,
+      "license": "Freeware", "commercialUse": "unverified"
+    },
+    {
+      "id": "gpuz", "name": "GPU-Z", "category": "info",
+      "source": "winget", "wingetId": "TechPowerUp.GPU-Z",
+      "recommended": true, "automatable": false,
+      "license": "Freeware", "commercialUse": "unverified"
+    },
+    {
+      "id": "lhm", "name": "LibreHardwareMonitor", "category": "monitor",
+      "source": "winget", "wingetId": "LibreHardwareMonitor.LibreHardwareMonitor",
+      "recommended": true, "automatable": true,
+      "license": "MPL-2.0", "commercialUse": true
+    },
+    {
+      "id": "crystaldiskmark", "name": "CrystalDiskMark", "category": "storage",
+      "source": "winget", "wingetId": "CrystalDewWorld.CrystalDiskMark",
+      "recommended": false, "automatable": false,
+      "license": "MIT", "commercialUse": true
+    },
+    {
+      "id": "crystaldiskinfo", "name": "CrystalDiskInfo", "category": "storage",
+      "source": "winget", "wingetId": "CrystalDewWorld.CrystalDiskInfo",
+      "recommended": false, "automatable": false,
+      "license": "MIT", "commercialUse": true
+    },
+    {
+      "id": "furmark", "name": "FurMark 2", "category": "gpu",
+      "source": "winget", "wingetId": "Geeks3D.FurMark.2",
+      "recommended": false, "automatable": false,
+      "license": "Proprietary (EULA: not free for commercial use)", "commercialUse": false
+    },
+    {
+      "id": "cinebench", "name": "Cinebench 2026", "category": "benchmark",
+      "source": "url",
+      "url": "https://mx-app-blob-prod.maxon.net/mx-package-production/website/windows/maxon/cinebench/Cinebench2026_win_x86_64.zip",
+      "archive": "zip", "exe": "Cinebench.exe", "sizeMB": 2600,
+      "recommended": true, "automatable": true,
+      "license": "Proprietary (free)", "commercialUse": "unverified"
+    },
+    {
+      "id": "ycruncher", "name": "y-cruncher", "category": "benchmark",
+      "source": "url",
+      "url": "https://github.com/Mysticial/y-cruncher/releases/download/v0.8.7.9547b/y-cruncher.v0.8.7.9547b.zip",
+      "sha256": "3be696c1cc44907f2ea73aac35de4a5d45048255308f34ed4410a743163a4f87",
+      "archive": "zip", "exe": "y-cruncher.exe", "sizeMB": 45,
+      "recommended": true, "automatable": true,
+      "license": "Freeware (commercial use: contact author)", "commercialUse": "ask"
+    },
+    {
+      "id": "3dmark", "name": "3DMark", "category": "benchmark",
+      "source": "detect", "detectName": "^3DMark",
+      "recommended": false, "automatable": false,
+      "license": "Proprietary (UL EULA)", "commercialUse": false
+    }
+  ]
+}

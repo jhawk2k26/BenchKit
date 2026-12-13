@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "amd-zen5",
+  "name": "AMD Ryzen 9000 (desktop)",
+  "priority": 12,
+  "match": {
+    "cpuVendor": "AMD",
+    "cpuName": "Ryzen [3579] 9[0-9]{3}(X3D2|X3D|X|F)?( |$)",
+    "x3d": "none",
+    "formFactor": "desktop",
+    "hybrid": null
+  },
+  "tweaks": ["power-plan-balanced", "game-dvr-capture-off", "no-sleep-during-run", "no-display-off-during-run"],
+  "toolDefaults": {},
+  "recipeOverrides": {},
+  "notes": "Zen 5 (Granite Ridge), AM5.",
+  "scoreBand": null
+}

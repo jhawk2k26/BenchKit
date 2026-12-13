@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/jhawk2k26/BenchKit/schema/result.schema.json",
+  "title": "BenchKit run result",
+  "description": "results/<timestamp>.json written by Invoke-BenchKitRun. Local file; the shareable, sanitized form comes in Phase 6.",
+  "type": "object",
+  "required": ["schemaVersion", "benchkitVersion", "startedAt", "endedAt", "status", "reasons", "recipe", "class", "hardware", "steps", "sensors", "whea", "tweaks", "notes"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "benchkitVersion": { "type": "string" },
+    "startedAt": { "type": "string" },
+    "endedAt": { "type": "string" },
+    "status": { "enum": ["Pass", "Fail", "Incomplete", "Aborted"] },
+    "interrupted": {
+      "description": "Only on results recovered from a run that never finished (crash, power loss or a killed BenchKit).",
+      "type": "object",
+      "properties": { "step": { "type": ["string", "null"] }, "unexpectedShutdown": { "type": "boolean" }, "recoveredAt": { "type": "string" } }
+    },
+    "reasons": { "type": "array", "items": { "type": "string" } },
+    "recipe": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "overridden": { "type": "boolean" } }
+    },
+    "class": {
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "type": "string" }, "name": { "type": ["string", "null"] } }
+    },
+    "hardware": { "type": ["object", "null"] },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "kind", "status", "score", "durationSec", "message"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": { "enum": ["idle", "cinebench", "ycruncher-bench", "ycruncher-stress"] },
+          "tool": { "type": ["string", "null"] },
+          "settings": { "type": "object" },
+          "status": { "enum": ["Pass", "Fail", "Skipped", "Unknown"] },
+          "score": {
+            "type": ["object", "null"],
+            "required": ["value", "unit", "higherIsBetter"],
+            "properties": { "value": { "type": "number" }, "unit": { "type": "string" }, "higherIsBetter": { "type": "boolean" } }
+          },
+          "exitCode": { "type": ["integer", "null"] },
+          "durationSec": { "type": "number" },
+          "message": { "type": "string" },
+          "peakCpuTempC": { "type": ["number", "null"], "description": "Hottest CPU reading during this step (older results do not have it)." },
+          "peakGpuTempC": { "type": ["number", "null"], "description": "Hottest GPU reading during this step (older results do not have it)." }
+        }
+      }
+    },
+    "sensors": {
+      "type": "object",
+      "required": ["source", "samples", "peakCpuTempC", "peakGpuTempC", "minPerfLimitPct", "warnings"],
+      "properties": {
+        "source": { "type": "string" },
+        "samples": { "type": "integer" },
+        "peakCpuTempC": { "type": ["number", "null"] },
+        "peakGpuTempC": { "type": ["number", "null"] },
+        "minPerfLimitPct": { "type": ["number", "null"] },
+        "warnings": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "whea": {
+      "type": "object",
+      "required": ["readable", "count", "events"],
+      "properties": {
+        "readable": { "type": "boolean" },
+        "count": { "type": "integer" },
+        "events": { "type": "array" }
+      }
+    },
+    "tweaks": { "type": "array" },
+    "notes": { "type": "string" }
+  }
+}

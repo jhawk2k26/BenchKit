@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "amd-zen4",
+  "name": "AMD Ryzen 7000 / 8000G (desktop)",
+  "priority": 22,
+  "match": {
+    "cpuVendor": "AMD",
+    "cpuName": "Ryzen [3579] (7[0-9]{3}(X3D|X|F)?|8[0-9]{3}(GE|G|F)?)( |$)",
+    "x3d": "none",
+    "formFactor": "desktop",
+    "hybrid": null
+  },
+  "tweaks": ["power-plan-balanced", "game-dvr-capture-off", "no-sleep-during-run", "no-display-off-during-run"],
+  "toolDefaults": {},
+  "recipeOverrides": {},
+  "notes": "Zen 4 (Raphael, Phoenix APUs), AM5.",
+  "scoreBand": null
+}

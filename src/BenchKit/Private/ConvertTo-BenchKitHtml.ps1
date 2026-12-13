@@ -1,0 +1,90 @@
+function ConvertTo-BenchKitHtml {
+    <#
+    .SYNOPSIS
+    Renders a result object as one self-contained HTML page (inline CSS, no scripts,
+    no external requests). Every value is HTML-encoded.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][object]$Result)
+
+    $e = { param($v) if ($null -eq $v) { '-' } else { [Net.WebUtility]::HtmlEncode([string]$v) } }
+    $sb = New-Object -TypeName Text.StringBuilder
+    $add = { param($s) [void]$sb.AppendLine($s) }
+    $row = { param($cells, $tag = 'td') '<tr>' + (($cells | ForEach-Object { "<$tag>$(& $e $_)</$tag>" }) -join '') + '</tr>' }
+
+    $status = [string]$Result.status
+    $hw = Get-BenchKitValue $Result 'hardware' $null
+    $sensors = Get-BenchKitValue $Result 'sensors' $null
+    $whea = Get-BenchKitValue $Result 'whea' $null
+
+    & $add '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+    & $add "<title>BenchKit $(& $e $Result.recipe.name) - $(& $e $status)</title>"
+    & $add '<style>body{font-family:Segoe UI,Arial,sans-serif;margin:2rem auto;max-width:960px;color:#1b1b1b;padding:0 1rem}'
+    & $add 'h1{margin-bottom:.2rem}h2{border-bottom:1px solid #ddd;padding-bottom:.2rem;margin-top:2rem}'
+    & $add 'table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.35rem .6rem;border-bottom:1px solid #eee;vertical-align:top}'
+    & $add '.badge{display:inline-block;padding:.2rem .7rem;border-radius:4px;color:#fff;font-weight:600}'
+    & $add '.Pass{background:#1a7f37}.Fail{background:#cf222e}.Incomplete,.Unknown,.Aborted,.Skipped{background:#9a6700}'
+    & $add 'pre{white-space:pre-wrap;background:#f6f8fa;padding:.8rem;border-radius:4px}.muted{color:#666}</style></head><body>'
+
+    & $add "<h1>BenchKit: $(& $e $Result.recipe.name) <span class=`"badge $(& $e $status)`">$(& $e $status)</span></h1>"
+    & $add "<p class=`"muted`">Class $(& $e $Result.class.id) &middot; started $(& $e $Result.startedAt) &middot; ended $(& $e $Result.endedAt) &middot; BenchKit $(& $e $Result.benchkitVersion)</p>"
+    $reasons = @(Get-BenchKitValue $Result 'reasons' @())
+    if ($reasons) { & $add ('<ul>' + (($reasons | ForEach-Object { "<li>$(& $e $_)</li>" }) -join '') + '</ul>') }
+
+    & $add '<h2>Hardware</h2><table>'
+    if ($hw) {
+        foreach ($k in 'CpuName', 'Cores', 'Threads', 'PCores', 'ECores', 'X3D', 'FormFactor', 'GpuName', 'GpuGeneration') {
+            & $add (& $row @($k, (Get-BenchKitValue $hw $k $null)))
+        }
+    }
+    & $add '</table>'
+
+    & $add '<h2>Steps</h2><table>'
+    & $add (& $row @('Step', 'Status', 'Score', 'Time (s)', 'Peak CPU (C)', 'Peak GPU (C)', 'Notes') 'th')
+    foreach ($s in @($Result.steps)) {
+        $score = if ($s.score) { '{0} {1}{2}' -f $s.score.value, $s.score.unit, $(if ($s.score.higherIsBetter) { ' (higher is better)' } else { ' (lower is better)' }) } else { $null }
+        # Older results have no per-step peaks.
+        $cpu = Get-BenchKitValue $s 'peakCpuTempC' $null
+        $gpu = Get-BenchKitValue $s 'peakGpuTempC' $null
+        $cpu = if ($null -ne $cpu) { $cpu } else { '-' }
+        $gpu = if ($null -ne $gpu) { $gpu } else { '-' }
+        & $add ("<tr><td>$(& $e $s.name)</td><td><span class=`"badge $(& $e $s.status)`">$(& $e $s.status)</span></td><td>$(& $e $score)</td><td>$(& $e $s.durationSec)</td><td>$(& $e $cpu)</td><td>$(& $e $gpu)</td><td>$(& $e $s.message)</td></tr>")
+    }
+    & $add '</table>'
+
+    & $add '<h2>Sensors</h2><table>'
+    & $add (& $row @('Source', (Get-BenchKitValue $sensors 'source' $null)))
+    & $add (& $row @('Peak CPU temperature (C)', (Get-BenchKitValue $sensors 'peakCpuTempC' $null)))
+    & $add (& $row @('Peak GPU temperature (C)', (Get-BenchKitValue $sensors 'peakGpuTempC' $null)))
+    & $add (& $row @('Lowest % Performance Limit', (Get-BenchKitValue $sensors 'minPerfLimitPct' $null)))
+    & $add (& $row @('Samples', (Get-BenchKitValue $sensors 'samples' $null)))
+    & $add '</table>'
+    foreach ($w in @(Get-BenchKitValue $sensors 'warnings' @())) { & $add "<p class=`"muted`">$(& $e $w)</p>" }
+
+    & $add '<h2>WHEA hardware errors</h2>'
+    $events = @(Get-BenchKitValue $whea 'events' @())
+    if (-not (Get-BenchKitValue $whea 'readable' $false)) { & $add '<p>The System log could not be read.</p>' }
+    elseif (-not $events) { & $add '<p>None logged during the run.</p>' }
+    else {
+        & $add '<table>'
+        & $add (& $row @('Time (UTC)', 'Event id', 'Level', 'Message') 'th')
+        foreach ($ev in $events) { & $add (& $row @($ev.time, $ev.id, $ev.level, $ev.message)) }
+        & $add '</table>'
+    }
+
+    $tweaks = @(Get-BenchKitValue $Result 'tweaks' @())
+    if ($tweaks) {
+        & $add '<h2>Run tweaks</h2><table>'
+        & $add (& $row @('Tweak', 'Status', 'Detail') 'th')
+        foreach ($t in $tweaks) { & $add (& $row @($t.id, $t.status, $t.message)) }
+        & $add '</table>'
+    }
+
+    & $add '<h2>Notes</h2>'
+    $notes = [string](Get-BenchKitValue $Result 'notes' '')
+    if ($notes) { & $add "<pre>$(& $e $notes)</pre>" } else { & $add '<p class="muted">None. Add some with Set-BenchKitResultNote.</p>' }
+    & $add '<p class="muted">BenchKit changes no BIOS, voltage or clock settings. Stress tests can crash an unstable system.</p>'
+    & $add '</body></html>'
+    $sb.ToString()
+}

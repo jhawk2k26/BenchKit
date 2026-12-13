@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "intel-arrow-lake",
+  "name": "Intel Core Ultra 200S / 200S Plus (desktop)",
+  "priority": 30,
+  "match": {
+    "cpuVendor": "Intel",
+    "cpuName": "Core\\(TM\\) Ultra [579] 2[0-9]{2}(KF|K|F|T)?( Plus)?( |$)",
+    "x3d": null,
+    "formFactor": "desktop",
+    "hybrid": null
+  },
+  "tweaks": ["power-plan-high", "game-dvr-capture-off", "no-sleep-during-run", "no-display-off-during-run"],
+  "toolDefaults": {},
+  "recipeOverrides": {},
+  "notes": "Arrow Lake-S and Arrow Lake Refresh, LGA1851. Hybrid P/E, no Hyper-Threading.",
+  "scoreBand": null
+}
