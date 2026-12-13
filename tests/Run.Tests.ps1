@@ -100,18 +100,17 @@ Describe 'Step commands' {
         }
     }
 
-    It 'builds FurMark 2 benchmark and stress command lines with GPU logging into the results folder' {
+    It 'builds FurMark 2 benchmark and stress command lines' {
         InModuleScope BenchKit {
             $log = Join-Path $TestDrive 'my results'
             $exe = Join-Path $TestDrive 'furmark.exe'
-            $quotedOut = '"{0}"' -f (Join-Path $log 'fm-output')
             $b = Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'fm'; kind = 'furmark-bench'; api = 'gl'; preset = '1440' }) -ExePath $exe -LogDir $log
             $b.FilePath | Should -Be $exe
-            $b.Arguments | Should -Be "--demo furmark-gl --benchmark --no-score-box --log-gpu-data --export-dir $quotedOut --p1440"
-            $b.OutputDir | Should -Be (Join-Path $log 'fm-output')
+            $b.Arguments | Should -Be '--demo furmark-gl --benchmark --no-score-box --p1440'
+            $b.OutputDir | Should -BeNullOrEmpty
             $b.OwnConsole | Should -BeFalse
             $s = Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'fm'; kind = 'furmark-stress'; api = 'vk'; width = 2560; height = 1440; durationSec = 600 }) -ExePath $exe -LogDir $log
-            $s.Arguments | Should -Be "--demo furmark-vk --benchmark --no-score-box --log-gpu-data --export-dir $quotedOut --width 2560 --height 1440 --duration-ms 600000 --max-time 600"
+            $s.Arguments | Should -Be '--demo furmark-vk --benchmark --no-score-box --width 2560 --height 1440 --duration-ms 600000 --max-time 600'
             { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'fm'; kind = 'furmark-bench'; preset = '720' }) -ExePath $exe -LogDir $log } | Should -Throw '*Unknown FurMark preset*'
             { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'fm'; kind = 'furmark-bench'; api = 'dx' }) -ExePath $exe -LogDir $log } | Should -Throw '*Unknown FurMark api*'
             { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'fm'; kind = 'furmark-stress'; durationSec = 1 }) -ExePath $exe -LogDir $log } | Should -Throw '*durationSec >= 10*'
@@ -189,12 +188,18 @@ Describe 'Output parsing' {
         }
     }
 
-    It 'reads the last FurMark score line (format not yet seen from a real run)' {
+    It 'reads the SCORE line FurMark 2.10.2 really printed (2026-12-13, RTX 5080)' {
         InModuleScope BenchKit {
-            $step = [pscustomobject]@{ kind = 'furmark-bench' }
-            (ConvertFrom-BenchKitStepOutput -Step $step -Text "FurMark 2.10.2`nscore: 12,345 points`nScore = 13,579 - FPS avg: 226").Score.value | Should -Be 13579
-            (ConvertFrom-BenchKitStepOutput -Step $step -Text 'no result here').Score | Should -BeNullOrEmpty
-            (ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ kind = 'furmark-stress' }) -Text 'score: 5').Score | Should -BeNullOrEmpty
+            # Verbatim stdout of the 1080p preset run; the first line has no newline before the block,
+            # and the degree sign arrives as a broken byte.
+            $text = "Fullscreen mode enabled. Resolution: 1920x1080[ Demo Quick Stats ]`r`n- demo                 : FurMark (GL) (built-in: YES)`r`n- renderer             : NVIDIA GeForce RTX 5080/PCIe/SSE2`r`n- resolution           : 1920x1080`r`n- SCORE                : 22935`r`n- duration             : 60000 ms (60.001934 sec)`r`n- FPS (min/avg/max)    : 364.000000 / 382.101562 / 385.000000`r`n- GPU 0: ASUS RTX 5080 ASTRAL OC [10DE-2C02]`r`n  .max temperature: 62" + [char]0xFFFD + "C`r`n"
+            $p = ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ kind = 'furmark-bench' }) -Text $text
+            $p.Score.value | Should -Be 22935
+            $p.Score.unit | Should -Be 'pts'
+            $p.Score.higherIsBetter | Should -BeTrue
+            (ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ kind = 'furmark-stress' }) -Text "[ Demo Quick Stats ]`n- SCORE                : 17388`n").Score.value | Should -Be 17388
+            # The command line echoed in FurMark's log holds "--no-score-box": not a score.
+            (ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ kind = 'furmark-bench' }) -Text 'furmark.exe --demo furmark-gl --benchmark --no-score-box --p1080').Score | Should -BeNullOrEmpty
         }
     }
 

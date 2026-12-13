@@ -86,8 +86,9 @@ function Get-BenchKitStepCommand {
         { $_ -in 'furmark-bench', 'furmark-stress' } {
             $api = [string](Get-BenchKitValue -Object $Step -Name 'api' -Default 'gl')
             if ($api -notin 'gl', 'vk') { throw "Unknown FurMark api '$api' in step '$id'. Use gl or vk." }
-            $outputDir = Join-Path -Path $LogDir -ChildPath "$id-output"
-            $common = "--demo furmark-$api --benchmark --no-score-box --log-gpu-data --export-dir $(ConvertTo-BenchKitArgument -Value $outputDir)"
+            # --log-gpu-data wrote no CSV anywhere on a real run (2.10.2, RTX 5080), so it is
+            # left out; LHM records the GPU. FurMark also appends to _scores.csv next to its exe.
+            $common = "--demo furmark-$api --benchmark --no-score-box"
             if ($Step.kind -eq 'furmark-bench') {
                 $preset = [string](Get-BenchKitValue -Object $Step -Name 'preset' -Default '1080')
                 if ($preset -notin '1080', '1440', '2160') { throw "Unknown FurMark preset '$preset' in step '$id'. Use 1080, 1440 or 2160." }
@@ -181,12 +182,13 @@ function ConvertFrom-BenchKitStepOutput {
             $err = Find-BenchKitOutputError -Text $clean
         }
         'ycruncher-stress' { $err = Find-BenchKitOutputError -Text $clean }
-        'furmark-bench' {
-            # Not verified against a real run yet: takes the last "score" number FurMark prints.
-            $m = [regex]::Matches($clean, "(?im)\bscore\b\s*[:=]?\s*$num")
+        { $_ -in 'furmark-bench', 'furmark-stress' } {
+            # FurMark 2.10.2 prints a "[ Demo Quick Stats ]" block to stdout at the end, seen
+            # for real on 2026-12-13: "- SCORE                : 22935". A stress run prints
+            # one too, so it gets a score as well (only the benchmark needs one to pass).
+            $m = [regex]::Matches($clean, "(?im)^\s*-?\s*SCORE\s*:\s*$num")
             if ($m.Count) { $score = [pscustomobject]@{ value = (ConvertFrom-BenchKitNumber -Text $m[$m.Count - 1].Groups[1].Value); unit = 'pts'; higherIsBetter = $true } }
         }
-        'furmark-stress' { }
         'blender' {
             # Blender's own score: samples per minute, summed over the scenes. The helper
             # saves the launcher's --json output to <step id>.json beside the step log.

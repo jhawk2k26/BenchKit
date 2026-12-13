@@ -32,7 +32,7 @@ Command lines (checked 2026-12-12 against Maxon's tech-info page and y-cruncher'
 - Cinebench: `cmd /c start "parentconsole" /b /wait Cinebench.exe g_CinebenchCpuXTest=true [g_CinebenchMinimumTestDuration=N]` (Cpu1Test for single).
 - y-cruncher bench: `y-cruncher.exe skip-warnings pause:-2 bench 1b -od:0 -o <results>\<stamp>\yc-bench-output`
 - y-cruncher stress: `y-cruncher.exe skip-warnings pause:-2 stress [-M:8G] -D:60 -TL:300`
-- FurMark 2 (flags from https://geeks3d.com/furmark/command-line/, checked 2026-12-13): `furmark.exe --demo furmark-gl --benchmark --no-score-box --log-gpu-data --export-dir <results>\<stamp>\<step>-output --p1080`; stress swaps the preset for `--width 2560 --height 1440 --duration-ms 600000 --max-time 600` (presets ignore `--duration-ms`). FurMark's own GPU CSV lands in that output folder.
+- FurMark 2 (flags from https://geeks3d.com/furmark/command-line/, checked 2026-12-13): `furmark.exe --demo furmark-gl --benchmark --no-score-box --p1080` (presets run fullscreen for 60 s); stress swaps the preset for `--width 2560 --height 1440 --duration-ms 600000 --max-time 600` (windowed; presets ignore `--duration-ms`). Both print a `[ Demo Quick Stats ]` block to stdout with `- SCORE : <n>`, which BenchKit reads. FurMark also appends every run to `_scores.csv` next to `furmark.exe`; the zip ships that file with the author's own rows, so BenchKit never reads it.
 - Blender Benchmark: `Helpers\Invoke-BlenderBenchmark.ps1` runs `benchmark-launcher-cli blender download 4.5.0`, `scenes download --blender-version 4.5.0 monster junkshop classroom`, then `benchmark monster junkshop classroom --blender-version 4.5.0 --device-type OPTIX --json`, saving the JSON as `<results>\<stamp>\blender.json`. `device` auto picks OPTIX for NVIDIA, HIP for Radeon, ONEAPI for Arc, else CPU. The score is Blender's own: samples per minute summed over the scenes.
 
 ## Pass and fail
@@ -57,7 +57,7 @@ Peak CPU and GPU temperature come from `LibreHardwareMonitorLib.dll`, found in t
 - Cinebench 2026's console score format is not documented. The parser reads the last `CB <number>` line (the format earlier Cinebench builds print). If 2026 prints something else, the step is `Unknown`, never a made-up score; check `results/<stamp>/cb-*.out.txt` and fix the regex in `BenchKitStepCommand.ps1`.
 - Whether Cinebench's console text reaches the redirected file through `cmd /c start /b /wait` is untested.
 - y-cruncher stress error detection matches lines such as `failed`, `mismatch`, `errors detected`; the exit code and WHEA are the stronger signals.
-- FurMark 2's score line is not documented and has not been seen from a real run yet. The parser takes the last `score <number>` it finds; anything else leaves the step `Unknown`. Whether `furmark.exe` prints to stdout (or, like Cinebench, only to its console) is also unverified.
+- FurMark 2.10.2's score line was checked on a real run (2026-12-13, RTX 5080: 1080p preset 22935, 720p 30 s stress 17388). `--log-gpu-data` wrote no CSV on that run, so BenchKit does not pass it; LHM records the GPU instead.
 - Blender's `--json` field names (`samples_per_minute`, per scene) are from Blender Open Data results, not from the launcher's docs, and are not yet confirmed against launcher 3.3.0. The Blender launcher zip has no published SHA256, so it is downloaded unpinned like Cinebench.
 - Cinebench 2026 has no GPU test on its command line, so GPU benchmarking uses FurMark 2 and Blender.
 
