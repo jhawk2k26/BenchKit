@@ -79,6 +79,7 @@ function Initialize-BenchKitGuiState {
         Recipes       = @()
         IsAdmin       = $false
         CloseWhenDone = $false
+        Theme         = 'Dark'
         # Buttons that start work; disabled while a job runs.
         Actions       = @('ToolsRefresh', 'ToolsPreview', 'ToolsInstall', 'TweaksRefresh', 'TweaksPreview', 'TweaksApply', 'TweaksUndo',
             'TweaksUndoAll', 'TweaksRestorePoint', 'RunPreview', 'RunStart', 'ReportRefresh', 'ElevateButton')
@@ -119,17 +120,23 @@ function Initialize-BenchKitGuiWindow {
     $c.AdminText.Text = if ($gui.IsAdmin) { 'Running as administrator' } else { 'Not elevated: no CPU temperatures, no tweaks' }
     $c.ElevateButton.Visibility = if ($gui.IsAdmin) { 'Collapsed' } else { 'Visible' }
     $c.InfoText.Text = Get-BenchKitGuiInfoText -Info (Get-BenchKitInfo)
+    # Before the events are wired, so setting the check box does not save the setting again.
+    $theme = (Get-BenchKitGuiSetting).Theme
+    $c.ThemeLight.IsChecked = ($theme -eq 'Light')
+    Set-BenchKitGuiTheme -Name $theme
 
     Register-BenchKitGuiEvent
 }
 
 function Get-BenchKitGuiControlName {
-    # Every x:Name in the XAML text.
+    # Every x:Name of a window control in the XAML text.
     [CmdletBinding()]
     [OutputType([object[]], [array])]
     param([Parameter(Mandatory)][string]$Xaml)
 
-    @([regex]::Matches($Xaml, 'x:Name="([A-Za-z0-9_]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+    # Names inside Window.Resources belong to control templates (theme styles), not the window.
+    $body = [regex]::Replace($Xaml, '(?s)<Window\.Resources>.*?</Window\.Resources>', '')
+    @([regex]::Matches($body, 'x:Name="([A-Za-z0-9_]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
 }
 
 function Get-BenchKitGuiInfoText {

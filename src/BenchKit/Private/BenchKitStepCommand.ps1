@@ -1,6 +1,7 @@
 # Builds the command line for a recipe step and parses what the tool printed.
 # Flags checked 2026-12-12 against https://www.maxon.net/tech-info-cinebench and
-# y-cruncher's "Command Lines.txt". The Cinebench 2026 console score format is NOT
+# y-cruncher's "Command Lines.txt"; FurMark 2 flags 2026-12-13 against
+# https://geeks3d.com/furmark/command-line/; Blender launcher flags against its --help. The Cinebench 2026 console score format is NOT
 # documented; the parser accepts the "CB <score>" line earlier Cinebench builds print.
 
 function Get-BenchKitValue {
@@ -82,20 +83,63 @@ function Get-BenchKitStepCommand {
             $file = $ExePath
             $arguments = "skip-warnings pause:-2 stress$memArg -D:$per -TL:$total"
         }
+        { $_ -in 'furmark-bench', 'furmark-stress' } {
+            $api = [string](Get-BenchKitValue -Object $Step -Name 'api' -Default 'gl')
+            if ($api -notin 'gl', 'vk') { throw "Unknown FurMark api '$api' in step '$id'. Use gl or vk." }
+            # --log-gpu-data wrote no CSV anywhere on a real run (2.10.2, RTX 5080), so it is
+            # left out; LHM records the GPU. FurMark also appends to _scores.csv next to its exe.
+            $common = "--demo furmark-$api --benchmark --no-score-box"
+            if ($Step.kind -eq 'furmark-bench') {
+                $preset = [string](Get-BenchKitValue -Object $Step -Name 'preset' -Default '1080')
+                if ($preset -notin '1080', '1440', '2160') { throw "Unknown FurMark preset '$preset' in step '$id'. Use 1080, 1440 or 2160." }
+                $arguments = "$common --p$preset"
+            }
+            else {
+                # Custom settings: --duration-ms sets the length (presets ignore it); --max-time
+                # is the same limit in seconds, as a backstop.
+                $w = [int](Get-BenchKitValue -Object $Step -Name 'width' -Default 1920)
+                $h = [int](Get-BenchKitValue -Object $Step -Name 'height' -Default 1080)
+                $sec = [int](Get-BenchKitValue -Object $Step -Name 'durationSec' -Default 600)
+                if ($w -lt 320 -or $h -lt 240 -or $sec -lt 10) { throw "FurMark stress step '$id' needs width >= 320, height >= 240 and durationSec >= 10." }
+                $arguments = "$common --width $w --height $h --duration-ms $($sec * 1000) --max-time $sec"
+            }
+            $file = $ExePath
+        }
+        'blender' {
+            # Helpers\Invoke-BlenderBenchmark.ps1 fetches the Blender build and scenes the
+            # launcher needs (cached after the first run), then benchmarks and saves the JSON.
+            $version = [string](Get-BenchKitValue -Object $Step -Name 'blenderVersion' -Default '4.5.0')
+            if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Bad Blender version '$version' in step '$id'." }
+            $device = [string](Get-BenchKitValue -Object $Step -Name 'device' -Default 'auto')
+            if ($device -notin 'auto', 'OPTIX', 'CUDA', 'HIP', 'ONEAPI', 'CPU') { throw "Unknown Blender device '$device' in step '$id'. Use auto, OPTIX, CUDA, HIP, ONEAPI or CPU." }
+            $scenes = @(Get-BenchKitValue -Object $Step -Name 'scenes' -Default @('monster', 'junkshop', 'classroom'))
+            foreach ($sc in $scenes) { if ("$sc" -notmatch '^[a-z0-9_-]+$') { throw "Bad Blender scene '$sc' in step '$id'." } }
+            $helper = Join-Path -Path (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers') -ChildPath 'Invoke-BlenderBenchmark.ps1'
+            $file = '{0}\System32\WindowsPowerShell\v1.0\powershell.exe' -f $(if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\Windows' })
+            $jsonFile = Join-Path -Path $LogDir -ChildPath "$id.json"
+            # BenchKit's own launcher cache (tools/ is gitignored), not %LOCALAPPDATA%: on a real
+            # run (2026-12-13) a Blender in the default cache would not start (side-by-side error)
+            # while the same files in a fresh folder did.
+            $cache = Join-Path -Path (Join-Path -Path (Get-BenchKitRoot) -ChildPath 'tools') -ChildPath 'blender-cache'
+            $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} -Exe {1} -Version {2} -Device {3} -Scenes {4} -JsonFile {5} -CacheDir {6}' -f (ConvertTo-BenchKitArgument -Value $helper), $exe, $version, $device, ($scenes -join ','), (ConvertTo-BenchKitArgument -Value $jsonFile), (ConvertTo-BenchKitArgument -Value $cache)
+            $outputDir = $LogDir
+        }
         default { throw "Step '$id' has kind '$($Step.kind)', which has no command." }
     }
     $outFile = Join-Path -Path $LogDir -ChildPath "$id.out.txt"
     $exitFile = $null
     $visible = $false
-    if ($Step.kind -like 'ycruncher-*') {
+    if ($Step.kind -like 'ycruncher-*' -or $Step.kind -eq 'blender') {
         # In a window of its own that the person can watch: conhost runs
-        # Helpers\Invoke-ConsoleCapture.ps1, which runs y-cruncher and saves its console text.
+        # Helpers\Invoke-ConsoleCapture.ps1, which runs the command and saves its console text.
+        # Blender's CLI has no window of its own, so its download and render progress shows
+        # here (John never saw it run hidden, 2026-12-13).
         $helper = Join-Path -Path (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers') -ChildPath 'Invoke-ConsoleCapture.ps1'
         $root = if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\Windows' }
         $exitFile = Join-Path -Path $LogDir -ChildPath "$id.exit.txt"
         $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($arguments))
         $arguments = '{0} -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {1} -Exe {2} -ArgumentsBase64 {3} -OutFile {4} -ExitFile {5} -Title "BenchKit: {6}"' -f
-            ('{0}\System32\WindowsPowerShell\v1.0\powershell.exe' -f $root), (ConvertTo-BenchKitArgument -Value $helper), $exe, $encoded,
+            ('{0}\System32\WindowsPowerShell\v1.0\powershell.exe' -f $root), (ConvertTo-BenchKitArgument -Value $helper), (ConvertTo-BenchKitArgument -Value $file), $encoded,
             (ConvertTo-BenchKitArgument -Value $outFile), (ConvertTo-BenchKitArgument -Value $exitFile), ((Get-BenchKitValue -Object $Step -Name 'name' -Default $id) -replace '"', "'")
         $file = '{0}\System32\conhost.exe' -f $root
         $visible = $true
@@ -163,6 +207,29 @@ function ConvertFrom-BenchKitStepOutput {
             $err = Find-BenchKitOutputError -Text $clean
         }
         'ycruncher-stress' { $err = Find-BenchKitOutputError -Text $clean }
+        { $_ -in 'furmark-bench', 'furmark-stress' } {
+            # FurMark 2.10.2 prints a "[ Demo Quick Stats ]" block to stdout at the end, seen
+            # for real on 2026-12-13: "- SCORE                : 22935". A stress run prints
+            # one too, so it gets a score as well (only the benchmark needs one to pass).
+            $m = [regex]::Matches($clean, "(?im)^\s*-?\s*SCORE\s*:\s*$num")
+            if ($m.Count) { $score = [pscustomobject]@{ value = (ConvertFrom-BenchKitNumber -Text $m[$m.Count - 1].Groups[1].Value); unit = 'pts'; higherIsBetter = $true } }
+        }
+        'blender' {
+            # Blender's own score: samples per minute, summed over the scenes. The helper
+            # saves the launcher's --json output to <step id>.json beside the step log.
+            $json = ''
+            $file = if ($OutputDir) { Join-Path -Path $OutputDir -ChildPath "$($Step.id).json" } else { $null }
+            if ($file -and (Test-Path -LiteralPath $file)) { $json = [string](Get-Content -LiteralPath $file -Raw) }
+            $spm = Get-BenchKitBlenderSampleRate -Text $(if ($json) { $json } else { $clean })
+            $expected = @(Get-BenchKitValue -Object $Step -Name 'scenes' -Default @()).Count
+            if ($spm.Count -and ($expected -eq 0 -or $spm.Count -ge $expected)) {
+                $score = [pscustomobject]@{ value = [math]::Round(($spm | Measure-Object -Sum).Sum, 2); unit = 'samples/min'; higherIsBetter = $true }
+            }
+            elseif ($spm.Count) { $err = "Blender Benchmark scored $($spm.Count) of $expected scenes." }
+            if (-not $score -and $clean -match '(?i)side-by-side configuration is incorrect') {
+                $err = 'Blender would not start (Windows side-by-side error). Delete tools\blender-cache in the BenchKit folder and run again to re-download it.'
+            }
+        }
         default { }
     }
     [pscustomobject]@{ Score = $score; Error = $err }
@@ -180,4 +247,40 @@ function Find-BenchKitOutputError {
         if ($line -match $pattern -and $line -notmatch '(?i)\b0 errors?\b|no errors') { return $line.Trim() }
     }
     $null
+}
+
+function Get-BenchKitBlenderSampleRate {
+    <#
+    .SYNOPSIS
+    Every samples_per_minute value in the launcher's JSON (one per scene). Reads it as JSON
+    first and falls back to a text match, so log lines around the JSON do not matter.
+    #>
+    [CmdletBinding()]
+    [OutputType([object[]], [array])]
+    param([AllowEmptyString()][string]$Text = '')
+
+    $values = New-Object -TypeName System.Collections.Generic.List[double]
+    $walk = {
+        param($node)
+        if ($null -eq $node) { return }
+        if ($node -is [Collections.IEnumerable] -and $node -isnot [string]) { foreach ($n in $node) { & $walk $n }; return }
+        if ($node -is [pscustomobject]) {
+            foreach ($p in $node.PSObject.Properties) {
+                if ($p.Name -eq 'samples_per_minute' -and $null -ne $p.Value) { $values.Add([double]$p.Value) }
+                else { & $walk $p.Value }
+            }
+        }
+    }
+    $start = $Text.IndexOf('[')
+    $end = $Text.LastIndexOf(']')
+    if ($start -ge 0 -and $end -gt $start) {
+        try { & $walk ($Text.Substring($start, $end - $start + 1) | ConvertFrom-Json -ErrorAction Stop) }
+        catch { Write-Verbose "Blender output is not plain JSON: $($_.Exception.Message)" }
+    }
+    if (-not $values.Count) {
+        foreach ($m in [regex]::Matches($Text, '"samples_per_minute"\s*:\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)')) {
+            $values.Add([double]::Parse($m.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture))
+        }
+    }
+    , $values.ToArray()
 }

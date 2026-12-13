@@ -39,6 +39,7 @@ function Invoke-BenchKitGuiCommand {
             'ReportSaveNote' { Invoke-BenchKitGuiReport -Action Note }
             'ReportCompare' { Invoke-BenchKitGuiReport -Action Compare }
             'ElevateButton' { Invoke-BenchKitGuiElevate }
+            'ThemeLight' { Switch-BenchKitGuiTheme }
             'LogClear' { $gui.Log.Clear(); if ($gui.Controls['LogBox']) { $gui.Controls['LogBox'].Clear() } }
             'Loaded' { Invoke-BenchKitGuiRefresh -What Tools, Tweaks, Recipes, Results -Recover }
             'Tick' { Sync-BenchKitGuiJob }
@@ -58,7 +59,7 @@ function Get-BenchKitGuiClickName {
         'TweaksRefresh', 'TweaksAll', 'TweaksPreview', 'TweaksApply', 'TweaksUndo', 'TweaksUndoAll', 'TweaksRestorePoint',
         'RunPreview', 'RunStart', 'StopButton',
         'ReportRefresh', 'ReportOpen', 'ReportSaveAs', 'ReportOpenFolder', 'ReportSaveNote', 'ReportCompare',
-        'ElevateButton', 'LogClear')
+        'ElevateButton', 'LogClear', 'ThemeLight')
 }
 
 function Register-BenchKitGuiEvent {

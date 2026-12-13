@@ -20,6 +20,8 @@ One WPF window (`src/BenchKit/Gui/MainWindow.xaml`) over the module. It has no l
 | Report | list results, open or save the HTML report, edit notes, compare two runs | `Get-BenchKitResult`, `Export-BenchKitReport`, `Set-BenchKitResultNote`, `Compare-BenchKitResult` |
 | Share | placeholder, button disabled | none yet (Phase 6). Nothing is uploaded. |
 
+The window is dark by default. "Light mode" in the top-right corner switches it to light at once, and the choice is remembered in `state/gui.json` (gitignored, next to the tweak undo store). The colours are brushes in the XAML's resources, and `Set-BenchKitGuiTheme` swaps them; the title bar follows on Windows 10 20H1 and later. Message boxes and file dialogs are drawn by Windows and keep its own theme.
+
 The header shows the detected hardware and class (`Get-BenchKitHardware`, `Get-BenchKitClass`), the version (`Get-BenchKitInfo`) and whether the session is elevated.
 
 Tweaks, the restore point and CPU temperatures (LibreHardwareMonitor's driver) need admin rights, so opening the window unelevated asks once through UAC and reopens it elevated. Decline and it opens without admin; "Restart as administrator" asks again later. `Show-BenchKitGui -NoElevate` (or `.\BenchKit.ps1 gui -NoElevate`) never asks. Elevated, winget installs in machine scope, which is the one scope it allows for portable tools from an admin window.

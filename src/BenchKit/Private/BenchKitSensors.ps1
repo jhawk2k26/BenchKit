@@ -46,6 +46,7 @@ function Open-BenchKitSensor {
         Samples         = 0
         PeakCpuTempC    = $null
         PeakGpuTempC    = $null
+        Gpu             = (Get-BenchKitBlankGpuReading)
         MinPerfLimitPct = $null
         Warnings        = New-Object -TypeName System.Collections.Generic.List[string]
     }
@@ -86,12 +87,14 @@ function Get-BenchKitSensorSample {
 
     $cpu = $null
     $gpu = $null
+    $gpuDetail = $null
     if ($Computer) {
         foreach ($hw in @($Computer.Hardware)) {
             try {
                 $hw.Update()
                 foreach ($sub in @($hw.SubHardware)) { $sub.Update() }
                 $sensors = @($hw.Sensors) + @($hw.SubHardware | ForEach-Object { $_.Sensors })
+                if ("$($hw.HardwareType)" -like 'Gpu*' -and -not $gpuDetail) { $gpuDetail = ConvertTo-BenchKitGpuReading -Sensor $sensors }
                 # "Distance to TjMax" and limits are Temperature-typed but are not temperatures.
                 $temps = @($sensors | Where-Object { "$($_.SensorType)" -eq 'Temperature' -and $_.Name -notmatch 'Distance|Limit|Resolution|Warning|Critical' -and $null -ne $_.Value } |
                         ForEach-Object { [double]$_.Value } | Where-Object { $_ -gt 0 -and $_ -lt 150 })
@@ -110,7 +113,7 @@ function Get-BenchKitSensorSample {
         if ($counter -and $counter.PSObject.Properties['PercentPerformanceLimit']) { $perf = [double]$counter.PercentPerformanceLimit }
     }
     catch { Write-Verbose "Performance limit counter unavailable: $($_.Exception.Message)" }
-    [pscustomobject]@{ CpuTempC = $cpu; GpuTempC = $gpu; PerfLimitPct = $perf }
+    [pscustomobject]@{ CpuTempC = $cpu; GpuTempC = $gpu; Gpu = $gpuDetail; PerfLimitPct = $perf }
 }
 
 function Add-BenchKitSensorSample {
@@ -124,6 +127,8 @@ function Add-BenchKitSensorSample {
     $Session.Samples++
     if ($null -ne $Sample.CpuTempC -and ($null -eq $Session.PeakCpuTempC -or $Sample.CpuTempC -gt $Session.PeakCpuTempC)) { $Session.PeakCpuTempC = [math]::Round([double]$Sample.CpuTempC, 1) }
     if ($null -ne $Sample.GpuTempC -and ($null -eq $Session.PeakGpuTempC -or $Sample.GpuTempC -gt $Session.PeakGpuTempC)) { $Session.PeakGpuTempC = [math]::Round([double]$Sample.GpuTempC, 1) }
+    $gpuReading = Get-BenchKitValue $Sample 'Gpu' $null
+    if ($gpuReading -and $Session.PSObject.Properties['Gpu']) { Add-BenchKitGpuReading -Peak $Session.Gpu -Reading $gpuReading }
     if ($null -ne $Sample.PerfLimitPct -and ($null -eq $Session.MinPerfLimitPct -or $Sample.PerfLimitPct -lt $Session.MinPerfLimitPct)) { $Session.MinPerfLimitPct = [double]$Sample.PerfLimitPct }
     # Peaks of the current step, once Enter-BenchKitSensorStep has marked one.
     if ($Session.PSObject.Properties['StepPeakCpuTempC']) {
@@ -169,5 +174,78 @@ function Close-BenchKitSensor {
     if ($Session -and $Session.Computer) {
         try { $Session.Computer.Close() } catch { Write-Verbose "Sensor close failed: $($_.Exception.Message)" }
         $Session.Computer = $null
+    }
+}
+
+# GPU detail. LibreHardwareMonitor names NVIDIA sensors "GPU Core", "GPU Hot Spot",
+# "GPU Memory Junction" (temperatures), "GPU Package" (power), "GPU Core" (clock, load).
+# AMD uses "GPU Core", "GPU Hot Spot", "GPU Memory" and "GPU Package"/"GPU Core" power.
+# The first GPU LHM lists is the one recorded (the discrete card on a desktop).
+
+function Get-BenchKitBlankGpuReading {
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param()
+
+    [pscustomobject]@{ Name = $null; CoreTempC = $null; HotSpotC = $null; MemoryTempC = $null; PowerW = $null; CoreClockMHz = $null; LoadPct = $null }
+}
+
+function ConvertTo-BenchKitGpuReading {
+    <#
+    .SYNOPSIS
+    Picks core, hot spot and memory temperature, board power, core clock and load out of
+    one GPU's LHM sensors (pure; tested with fake sensors). Missing ones stay $null.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([AllowEmptyCollection()][AllowNull()][object[]]$Sensor = @())
+
+    $reading = Get-BenchKitBlankGpuReading
+    $all = @($Sensor)
+    $pick = {
+        param([string]$Type, [string]$Pattern)
+        $hit = @($all | Where-Object { $_ -and "$($_.SensorType)" -eq $Type -and $null -ne $_.Value -and "$($_.Name)" -match $Pattern } | Select-Object -First 1)
+        if ($hit) { [math]::Round([double]$hit[0].Value, 1) } else { $null }
+    }
+    $reading.CoreTempC = & $pick 'Temperature' '^GPU Core$'
+    $reading.HotSpotC = & $pick 'Temperature' 'Hot ?Spot'
+    $reading.MemoryTempC = & $pick 'Temperature' '^GPU Memory'
+    $reading.PowerW = & $pick 'Power' '^GPU (Package|Power|Board)'
+    if ($null -eq $reading.PowerW) { $reading.PowerW = & $pick 'Power' '^GPU Core$' }
+    $reading.CoreClockMHz = & $pick 'Clock' '^GPU Core$'
+    $reading.LoadPct = & $pick 'Load' '^GPU Core$'
+    $reading
+}
+
+function Add-BenchKitGpuReading {
+    # Keeps the highest value of each GPU reading (pure; tested directly).
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][object]$Peak,
+        [Parameter(Mandatory)][object]$Reading
+    )
+
+    foreach ($k in 'CoreTempC', 'HotSpotC', 'MemoryTempC', 'PowerW', 'CoreClockMHz', 'LoadPct') {
+        $v = Get-BenchKitValue $Reading $k $null
+        if ($null -ne $v -and ($null -eq $Peak.$k -or [double]$v -gt [double]$Peak.$k)) { $Peak.$k = [double]$v }
+    }
+}
+
+function ConvertTo-BenchKitGpuSensorData {
+    # The result JSON's sensors.gpu block, or $null when nothing about the GPU was read.
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([AllowNull()][object]$Peak)
+
+    if (-not $Peak) { return $null }
+    $keys = 'CoreTempC', 'HotSpotC', 'MemoryTempC', 'PowerW', 'CoreClockMHz', 'LoadPct'
+    if (-not @($keys | Where-Object { $null -ne $Peak.$_ })) { return $null }
+    [pscustomobject][ordered]@{
+        peakCoreTempC    = $Peak.CoreTempC
+        peakHotSpotC     = $Peak.HotSpotC
+        peakMemoryTempC  = $Peak.MemoryTempC
+        peakPowerW       = $Peak.PowerW
+        peakCoreClockMHz = $Peak.CoreClockMHz
+        peakLoadPct      = $Peak.LoadPct
     }
 }
