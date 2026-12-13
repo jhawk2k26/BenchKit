@@ -3,7 +3,9 @@
   "verified": "2026-12-12",
   "sources": {
     "cinebench": "https://www.maxon.net/tech-info-cinebench (g_CinebenchCpu1Test, g_CinebenchCpuXTest, g_CinebenchMinimumTestDuration; start /b /wait \"parentconsole\")",
-    "ycruncher": "y-cruncher 'Command Lines.txt' (skip-warnings, pause:-2, bench <size> -o <dir> -od:0, stress -D -TL -M)"
+    "ycruncher": "y-cruncher 'Command Lines.txt' (skip-warnings, pause:-2, bench <size> -o <dir> -od:0, stress -D -TL -M)",
+    "furmark": "https://geeks3d.com/furmark/command-line/ (--demo furmark-gl|furmark-vk, --benchmark, --no-score-box, --p1080/--p1440/--p2160, --width/--height, --duration-ms, --max-time, --log-gpu-data, --export-dir)",
+    "blender": "Blender benchmark-launcher-cli --help (blender download <ver>, scenes download --blender-version <ver> <scenes>, benchmark <scenes> --blender-version <ver> --device-type <type> --json)"
   },
   "recipes": [
     {
@@ -42,6 +44,29 @@
         { "id": "cb-multi", "name": "Cinebench 2026 multi-thread (30 min)", "kind": "cinebench", "tool": "cinebench", "test": "multi", "minDurationSec": 1800, "timeoutSec": 4500 },
         { "id": "yc-bench", "name": "y-cruncher 2.5b", "kind": "ycruncher-bench", "tool": "ycruncher", "size": "2.5b", "timeoutSec": 2400 },
         { "id": "yc-stress", "name": "y-cruncher stress (6 h)", "kind": "ycruncher-stress", "tool": "ycruncher", "durationSec": 21600, "perTestSec": 300, "memory": null, "timeoutSec": 23400 }
+      ]
+    },
+    {
+      "id": "gpu",
+      "name": "GPU",
+      "description": "About 15 minutes plus first-run downloads: idle baseline, FurMark 2 1080p benchmark, Blender Benchmark (monster, junkshop, classroom), 10 minutes of FurMark stress.",
+      "pass": { "noWhea": true, "maxCpuTempC": null, "maxGpuTempC": null },
+      "steps": [
+        { "id": "idle", "name": "Idle baseline", "kind": "idle", "durationSec": 30 },
+        { "id": "fm-bench", "name": "FurMark 2 benchmark (1080p preset)", "kind": "furmark-bench", "tool": "furmark", "api": "gl", "preset": "1080", "timeoutSec": 600 },
+        { "id": "blender", "name": "Blender Benchmark (monster, junkshop, classroom)", "kind": "blender", "tool": "blender", "blenderVersion": "4.5.0", "device": "auto", "scenes": ["monster", "junkshop", "classroom"], "timeoutSec": 3600 },
+        { "id": "fm-stress", "name": "FurMark 2 stress (10 min, 1440p)", "kind": "furmark-stress", "tool": "furmark", "api": "gl", "width": 2560, "height": 1440, "durationSec": 600, "timeoutSec": 900 }
+      ]
+    },
+    {
+      "id": "gpu-soak",
+      "name": "GPU soak",
+      "description": "About 70 minutes: FurMark 2 1440p benchmark, then an hour of FurMark stress at 1440p. For checking a GPU overclock or undervolt.",
+      "pass": { "noWhea": true, "maxCpuTempC": null, "maxGpuTempC": null },
+      "steps": [
+        { "id": "idle", "name": "Idle baseline", "kind": "idle", "durationSec": 30 },
+        { "id": "fm-bench", "name": "FurMark 2 benchmark (1440p preset)", "kind": "furmark-bench", "tool": "furmark", "api": "gl", "preset": "1440", "timeoutSec": 600 },
+        { "id": "fm-stress", "name": "FurMark 2 stress (60 min, 1440p)", "kind": "furmark-stress", "tool": "furmark", "api": "gl", "width": 2560, "height": 1440, "durationSec": 3600, "timeoutSec": 4200 }
       ]
     }
   ]

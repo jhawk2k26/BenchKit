@@ -52,6 +52,14 @@ function ConvertTo-BenchKitHtml {
     & $add (& $row @('Source', (Get-BenchKitValue $sensors 'source' $null)))
     & $add (& $row @('Peak CPU temperature (C)', (Get-BenchKitValue $sensors 'peakCpuTempC' $null)))
     & $add (& $row @('Peak GPU temperature (C)', (Get-BenchKitValue $sensors 'peakGpuTempC' $null)))
+    $gpu = Get-BenchKitValue $sensors 'gpu' $null
+    if ($gpu) {
+        foreach ($pair in @(@('peakCoreTempC', 'Peak GPU core temperature (C)'), @('peakHotSpotC', 'Peak GPU hot spot (C)'), @('peakMemoryTempC', 'Peak GPU memory temperature (C)'),
+                @('peakPowerW', 'Peak GPU power (W)'), @('peakCoreClockMHz', 'Peak GPU core clock (MHz)'), @('peakLoadPct', 'Peak GPU load (%)'))) {
+            $v = Get-BenchKitValue $gpu $pair[0] $null
+            if ($null -ne $v) { & $add (& $row @($pair[1], $v)) }
+        }
+    }
     & $add (& $row @('Lowest % Performance Limit', (Get-BenchKitValue $sensors 'minPerfLimitPct' $null)))
     & $add (& $row @('Samples', (Get-BenchKitValue $sensors 'samples' $null)))
     & $add '</table>'

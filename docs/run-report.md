@@ -2,7 +2,8 @@
 
 ```powershell
 Import-Module .\src\BenchKit\BenchKit.psd1
-Install-BenchKitTool -Id cinebench, ycruncher, lhm      # the tools the recipes drive
+Install-BenchKitTool -Id cinebench, ycruncher, lhm      # the tools the CPU recipes drive
+Install-BenchKitTool -Id furmark, blender               # the GPU recipes
 Get-BenchKitRecipe | Format-Table Id, Name, Description
 Invoke-BenchKitRun -WhatIf                              # list steps and run tweaks, change nothing
 Invoke-BenchKitRun -Recipe quick -Notes 'stock' -OpenReport   # run elevated for CPU temps
@@ -19,8 +20,10 @@ $r = Get-BenchKitResult -Last 2; Compare-BenchKitResult $r[1] $r[0] | Format-Tab
 | quick | idle 30 s, Cinebench multi (one pass), y-cruncher bench 1b, y-cruncher stress 5 min | ~10 min |
 | standard | idle 60 s, Cinebench single, Cinebench multi (10 min minimum), y-cruncher 2.5b, stress 30 min | ~1 h |
 | overnight | as standard, Cinebench multi 30 min, stress 6 h | ~7 h |
+| gpu | idle 30 s, FurMark 2 benchmark (1080p preset), Blender Benchmark (monster, junkshop, classroom), FurMark stress 10 min at 1440p | ~15 min, plus ~400 MB of Blender downloads the first time |
+| gpu-soak | idle 30 s, FurMark 2 benchmark (1440p preset), FurMark stress 60 min at 1440p | ~70 min |
 
-Times depend on the CPU. A step is `idle`, `cinebench` (`test` single or multi, `minDurationSec`), `ycruncher-bench` (`size`) or `ycruncher-stress` (`durationSec` total, `perTestSec`, optional `memory` like `8G`). Every tool step has a `timeoutSec`; past it the process tree is killed and the step fails.
+Times depend on the hardware. A step is `idle`, `cinebench` (`test` single or multi, `minDurationSec`), `ycruncher-bench` (`size`), `ycruncher-stress` (`durationSec` total, `perTestSec`, optional `memory` like `8G`), `furmark-bench` (`api` gl or vk, `preset` 1080, 1440 or 2160), `furmark-stress` (`api`, `width`, `height`, `durationSec`) or `blender` (`blenderVersion`, `device` auto, OPTIX, CUDA, HIP, ONEAPI or CPU, `scenes`). Every tool step has a `timeoutSec`; past it the process tree is killed and the step fails.
 
 A profile can change any step field or the `pass` block with `recipeOverrides`, for example `{ "quick": { "yc-stress": { "durationSec": 600 }, "pass": { "maxCpuTempC": 95 } } }`.
 
@@ -29,6 +32,8 @@ Command lines (checked 2026-12-12 against Maxon's tech-info page and y-cruncher'
 - Cinebench: `cmd /c start "parentconsole" /b /wait Cinebench.exe g_CinebenchCpuXTest=true [g_CinebenchMinimumTestDuration=N]` (Cpu1Test for single).
 - y-cruncher bench: `y-cruncher.exe skip-warnings pause:-2 bench 1b -od:0 -o <results>\<stamp>\yc-bench-output`
 - y-cruncher stress: `y-cruncher.exe skip-warnings pause:-2 stress [-M:8G] -D:60 -TL:300`
+- FurMark 2 (flags from https://geeks3d.com/furmark/command-line/, checked 2026-12-13): `furmark.exe --demo furmark-gl --benchmark --no-score-box --log-gpu-data --export-dir <results>\<stamp>\<step>-output --p1080`; stress swaps the preset for `--width 2560 --height 1440 --duration-ms 600000 --max-time 600` (presets ignore `--duration-ms`). FurMark's own GPU CSV lands in that output folder.
+- Blender Benchmark: `Helpers\Invoke-BlenderBenchmark.ps1` runs `benchmark-launcher-cli blender download 4.5.0`, `scenes download --blender-version 4.5.0 monster junkshop classroom`, then `benchmark monster junkshop classroom --blender-version 4.5.0 --device-type OPTIX --json`, saving the JSON as `<results>\<stamp>\blender.json`. `device` auto picks OPTIX for NVIDIA, HIP for Radeon, ONEAPI for Arc, else CPU. The score is Blender's own: samples per minute summed over the scenes.
 
 ## Pass and fail
 
@@ -45,14 +50,16 @@ Command lines (checked 2026-12-12 against Maxon's tech-info page and y-cruncher'
 
 ## Sensors
 
-Peak CPU and GPU temperature come from `LibreHardwareMonitorLib.dll`, found in the winget package folder or Program Files, sampled every 5 s. Without elevation it usually cannot read CPU temperatures; without LHM nothing is recorded and the report says so. The lowest value of Windows' `% Performance Limit` counter (Processor Information, `_Total`) is recorded as a throttling hint; below 100 means Windows saw the CPU held under its nominal performance at some point. It never fails a run on its own.
+Peak CPU and GPU temperature come from `LibreHardwareMonitorLib.dll`, found in the winget package folder or Program Files, sampled every 5 s. `peakGpuTempC` is the hottest GPU sensor of any kind (usually the hot spot or memory junction). `sensors.gpu` adds the first GPU's peak core, hot spot and memory temperature, board power (W), core clock (MHz) and load (%), each from LHM's sensor of that name (`GPU Core`, `GPU Hot Spot`, `GPU Memory Junction`, `GPU Package`); the report and compare show them when present. Without elevation it usually cannot read CPU temperatures; without LHM nothing is recorded and the report says so. The lowest value of Windows' `% Performance Limit` counter (Processor Information, `_Total`) is recorded as a throttling hint; below 100 means Windows saw the CPU held under its nominal performance at some point. It never fails a run on its own.
 
 ## Known limits
 
 - Cinebench 2026's console score format is not documented. The parser reads the last `CB <number>` line (the format earlier Cinebench builds print). If 2026 prints something else, the step is `Unknown`, never a made-up score; check `results/<stamp>/cb-*.out.txt` and fix the regex in `BenchKitStepCommand.ps1`.
 - Whether Cinebench's console text reaches the redirected file through `cmd /c start /b /wait` is untested.
 - y-cruncher stress error detection matches lines such as `failed`, `mismatch`, `errors detected`; the exit code and WHEA are the stronger signals.
-- No GPU benchmark step yet: Maxon documents no GPU flag for Cinebench 2026's command line.
+- FurMark 2's score line is not documented and has not been seen from a real run yet. The parser takes the last `score <number>` it finds; anything else leaves the step `Unknown`. Whether `furmark.exe` prints to stdout (or, like Cinebench, only to its console) is also unverified.
+- Blender's `--json` field names (`samples_per_minute`, per scene) are from Blender Open Data results, not from the launcher's docs, and are not yet confirmed against launcher 3.3.0. The Blender launcher zip has no published SHA256, so it is downloaded unpinned like Cinebench.
+- Cinebench 2026 has no GPU test on its command line, so GPU benchmarking uses FurMark 2 and Blender.
 
 ## Runs that never finished
 

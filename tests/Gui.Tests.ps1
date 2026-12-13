@@ -522,7 +522,7 @@ Describe 'GUI window (Windows, STA)' -Skip:(-not $canShowWpf) {
             param($Class)
             Import-BenchKitGuiData -Kind Recipes -Item @(Get-BenchKitRecipe -Class $Class | ForEach-Object { [pscustomobject]@{ Kind = 'Recipe'; Value = $_ } })
             $c = $script:BenchKitGui.Controls
-            $c.RunRecipe.Items.Count | Should -Be 3
+            $c.RunRecipe.Items.Count | Should -Be 5
             $c.RunRecipe.SelectedIndex = 1
             (Get-BenchKitGuiRecipe).Id | Should -Be 'standard'
             $c.RunSteps.Items.Count | Should -Be @((Get-BenchKitRecipe -Id standard -Class $Class).Steps).Count

@@ -59,6 +59,18 @@
         "samples": { "type": "integer" },
         "peakCpuTempC": { "type": ["number", "null"] },
         "peakGpuTempC": { "type": ["number", "null"] },
+        "gpu": {
+          "description": "Peaks of the first GPU LibreHardwareMonitor lists. Null when none were read. Older results lack it.",
+          "type": ["object", "null"],
+          "properties": {
+            "peakCoreTempC": { "type": ["number", "null"] },
+            "peakHotSpotC": { "type": ["number", "null"] },
+            "peakMemoryTempC": { "type": ["number", "null"] },
+            "peakPowerW": { "type": ["number", "null"] },
+            "peakCoreClockMHz": { "type": ["number", "null"] },
+            "peakLoadPct": { "type": ["number", "null"] }
+          }
+        },
         "minPerfLimitPct": { "type": ["number", "null"] },
         "warnings": { "type": "array", "items": { "type": "string" } }
       }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "verified": "2026-12-11",
+  "verified": "2026-12-13",
   "tools": [
     {
       "id": "occt", "name": "OCCT Personal", "category": "stress",
@@ -58,9 +58,20 @@
     },
     {
       "id": "furmark", "name": "FurMark 2", "category": "gpu",
-      "source": "winget", "wingetId": "Geeks3D.FurMark.2",
-      "recommended": false, "automatable": false,
+      "source": "url",
+      "url": "https://gpumagick.com/downloads/files/2025/fm2/2_10_dbc69dd0a08da5ff09169a4fc759ddaa/FurMark_2.10.2_win64.zip",
+      "sha256": "27ab2e723e2e65df720bcafea681d2104744eda4a1e0a0374d7e61eaa820e63b",
+      "archive": "zip", "exe": "furmark.exe", "sizeMB": 40,
+      "recommended": true, "automatable": true,
       "license": "Proprietary (EULA: not free for commercial use)", "commercialUse": false
+    },
+    {
+      "id": "blender", "name": "Blender Benchmark (CLI)", "category": "gpu",
+      "source": "url",
+      "url": "https://download.blender.org/release/BlenderBenchmark2.0/launcher/benchmark-launcher-cli-3.3.0-windows.zip",
+      "archive": "zip", "exe": "benchmark-launcher-cli.exe", "sizeMB": 8,
+      "recommended": true, "automatable": true,
+      "license": "Free (Blender Foundation; downloads Blender, GPL-3.0, and its scenes on first run)", "commercialUse": "unverified"
     },
     {
       "id": "cinebench", "name": "Cinebench 2026", "category": "benchmark",
