@@ -9,8 +9,9 @@ step log. It runs, in order:
   benchmark-launcher-cli blender download <Version>
   benchmark-launcher-cli scenes download --blender-version <Version> <Scenes...>
   benchmark-launcher-cli benchmark <Scenes...> --blender-version <Version> --device-type <Device> --json
-The first two download into the launcher's own cache (about 400 MB the first time, nothing
-after that). Only the benchmark's stdout goes to JsonFile; everything else goes to the log.
+The first two download Blender (about 400 MB) and the scenes (about 500 MB) from
+opendata.blender.org into CacheDir the first time, nothing after that. Checked for real on
+2026-12-13 (launcher 3.3.0, Blender 4.5.0, RTX 5080: about 2 minutes for the three scenes). Only the benchmark's stdout goes to JsonFile; everything else goes to the log.
 Device "auto" picks OPTIX for NVIDIA, HIP for AMD Radeon, ONEAPI for Intel Arc, else CPU.
 Exit code: the first launcher command that failed, else 0.
 #>
@@ -19,8 +20,16 @@ param(
     [Parameter(Mandatory)][string]$Version,
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][string]$Scenes,
-    [Parameter(Mandatory)][string]$JsonFile
+    [Parameter(Mandatory)][string]$JsonFile,
+    # The launcher keeps Blender and scenes under %LOCALAPPDATA%\blender-benchmark-launcher;
+    # pointing LOCALAPPDATA here (this process only) gives BenchKit its own cache.
+    [string]$CacheDir
 )
+
+if ($CacheDir) {
+    if (-not (Test-Path -LiteralPath $CacheDir)) { [void](New-Item -ItemType Directory -Path $CacheDir -Force) }
+    $env:LOCALAPPDATA = $CacheDir
+}
 
 # Not 'Stop': Windows PowerShell 5.1 turns a native tool's stderr lines into errors under 2>&1.
 $ErrorActionPreference = 'Continue'

@@ -126,7 +126,7 @@ Describe 'Step commands' {
             $c.FilePath | Should -Match 'WindowsPowerShell[\\/]v1\.0[\\/]powershell\.exe$'
             $c.Arguments | Should -Match '-File "?[^"]*Helpers[\\/]Invoke-BlenderBenchmark\.ps1"? '
             $c.Arguments | Should -Match ([regex]::Escape("-Version 4.5.0 -Device auto -Scenes monster,junkshop,classroom -JsonFile "))
-            $c.Arguments | Should -Match 'blender\.json"?$'
+            $c.Arguments | Should -Match 'blender\.json"? -CacheDir "?[^"]*tools[\\/]blender-cache"?$'
             $c.OutputDir | Should -Be $log
             { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'b'; kind = 'blender'; blenderVersion = '4.5' }) -ExePath $exe -LogDir $log } | Should -Throw '*Bad Blender version*'
             { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'b'; kind = 'blender'; device = 'METAL' }) -ExePath $exe -LogDir $log } | Should -Throw '*Unknown Blender device*'
@@ -221,6 +221,33 @@ Describe 'Output parsing' {
             $p = ConvertFrom-BenchKitStepOutput -Step $step -Text $two
             $p.Score | Should -BeNullOrEmpty
             $p.Error | Should -Match '2 of 3 scenes'
+        }
+    }
+
+    It 'reads the JSON Blender Benchmark 3.3.0 really printed (2026-12-13, RTX 5080, OptiX)' {
+        InModuleScope BenchKit {
+            # Trimmed to the fields that matter; values verbatim.
+            $json = @'
+[
+  { "blender_version": { "version": "4.5.0" }, "scene": { "label": "monster" }, "device_info": { "device_type": "OPTIX" },
+    "stats": { "device_peak_memory": 1297.87, "number_of_samples": 2391, "time_for_samples": 30.044315, "samples_per_minute": 4774.946608035497, "time_limit": 30 } },
+  { "blender_version": { "version": "4.5.0" }, "scene": { "label": "junkshop" }, "device_info": { "device_type": "OPTIX" },
+    "stats": { "device_peak_memory": 4833.48, "number_of_samples": 1281, "time_for_samples": 30.192022, "samples_per_minute": 2545.7056171991394, "time_limit": 30 } },
+  { "blender_version": { "version": "4.5.0" }, "scene": { "label": "classroom" }, "device_info": { "device_type": "OPTIX" },
+    "stats": { "device_peak_memory": 1382.26, "number_of_samples": 1281, "time_for_samples": 31.092669, "samples_per_minute": 2471.9653369094817, "time_limit": 30 } }
+]
+'@
+            $step = [pscustomobject]@{ id = 'blender'; kind = 'blender'; scenes = @('monster', 'junkshop', 'classroom') }
+            (ConvertFrom-BenchKitStepOutput -Step $step -Text $json).Score.value | Should -Be 9792.62
+        }
+    }
+
+    It 'explains the Windows side-by-side error a broken Blender cache gave on a real run' {
+        InModuleScope BenchKit {
+            $text = 'ERROR: fork/exec C:\x\blender.exe: The application has failed to start because its side-by-side configuration is incorrect.'
+            $p = ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ id = 'blender'; kind = 'blender'; scenes = @('monster') }) -Text $text
+            $p.Score | Should -BeNullOrEmpty
+            $p.Error | Should -Match 'blender-cache'
         }
     }
 

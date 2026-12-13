@@ -68,8 +68,10 @@
     {
       "id": "blender", "name": "Blender Benchmark (CLI)", "category": "gpu",
       "source": "url",
-      "url": "https://download.blender.org/release/BlenderBenchmark2.0/launcher/benchmark-launcher-cli-3.3.0-windows.zip",
+      "url": "https://mirrors.dotsrc.org/blender/blender-release/BlenderBenchmark2.0/launcher/benchmark-launcher-cli-3.3.0-windows.zip",
+      "sha256": "3f00bb68915800f14ddad6877083544aa25c56aac252b77b161bf7962ee67dde",
       "archive": "zip", "exe": "benchmark-launcher-cli.exe", "sizeMB": 8,
+      "note": "Official Blender mirror: download.blender.org answers scripted downloads with a Cloudflare challenge. Hash from two mirrors that agree; the exe is Authenticode-signed by Blender Foundation. The launcher fetches Blender and scenes from opendata.blender.org itself.",
       "recommended": true, "automatable": true,
       "license": "Free (Blender Foundation; downloads Blender, GPL-3.0, and its scenes on first run)", "commercialUse": "unverified"
     },

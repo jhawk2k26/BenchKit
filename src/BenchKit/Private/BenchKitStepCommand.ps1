@@ -117,7 +117,11 @@ function Get-BenchKitStepCommand {
             $helper = Join-Path -Path (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers') -ChildPath 'Invoke-BlenderBenchmark.ps1'
             $file = '{0}\System32\WindowsPowerShell\v1.0\powershell.exe' -f $(if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\Windows' })
             $jsonFile = Join-Path -Path $LogDir -ChildPath "$id.json"
-            $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} -Exe {1} -Version {2} -Device {3} -Scenes {4} -JsonFile {5}' -f (ConvertTo-BenchKitArgument -Value $helper), $exe, $version, $device, ($scenes -join ','), (ConvertTo-BenchKitArgument -Value $jsonFile)
+            # BenchKit's own launcher cache (tools/ is gitignored), not %LOCALAPPDATA%: on a real
+            # run (2026-12-13) a Blender in the default cache would not start (side-by-side error)
+            # while the same files in a fresh folder did.
+            $cache = Join-Path -Path (Join-Path -Path (Get-BenchKitRoot) -ChildPath 'tools') -ChildPath 'blender-cache'
+            $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0} -Exe {1} -Version {2} -Device {3} -Scenes {4} -JsonFile {5} -CacheDir {6}' -f (ConvertTo-BenchKitArgument -Value $helper), $exe, $version, $device, ($scenes -join ','), (ConvertTo-BenchKitArgument -Value $jsonFile), (ConvertTo-BenchKitArgument -Value $cache)
             $outputDir = $LogDir
         }
         default { throw "Step '$id' has kind '$($Step.kind)', which has no command." }
@@ -201,6 +205,9 @@ function ConvertFrom-BenchKitStepOutput {
                 $score = [pscustomobject]@{ value = [math]::Round(($spm | Measure-Object -Sum).Sum, 2); unit = 'samples/min'; higherIsBetter = $true }
             }
             elseif ($spm.Count) { $err = "Blender Benchmark scored $($spm.Count) of $expected scenes." }
+            if (-not $score -and $clean -match '(?i)side-by-side configuration is incorrect') {
+                $err = 'Blender would not start (Windows side-by-side error). Delete tools\blender-cache in the BenchKit folder and run again to re-download it.'
+            }
         }
         default { }
     }
