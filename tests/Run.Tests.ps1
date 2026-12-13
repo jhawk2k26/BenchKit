@@ -92,10 +92,21 @@ Describe 'Step commands' {
     It 'builds y-cruncher bench and stress command lines' {
         InModuleScope BenchKit {
             $b = Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'yc-bench'; kind = 'ycruncher-bench'; size = '2.5b' }) -ExePath 'C:\yc\y-cruncher.exe' -LogDir 'C:\my results'
-            $b.Arguments | Should -Be 'skip-warnings pause:-2 bench 2.5b -od:0 -o "C:\my results\yc-bench-output"'
-            $b.FilePath | Should -Be 'C:\yc\y-cruncher.exe'
+            # y-cruncher runs in a visible conhost window through the console-capture helper;
+            # its own arguments travel as Base64 so the quoted output path survives.
+            $decode = { param($c) [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(([regex]::Match($c.Arguments, '-ArgumentsBase64 (\S+)')).Groups[1].Value)) }
+            & $decode $b | Should -Be 'skip-warnings pause:-2 bench 2.5b -od:0 -o "C:\my results\yc-bench-output"'
+            $b.FilePath | Should -Match 'System32[\\/]conhost\.exe$'
+            $b.VisibleConsole | Should -BeTrue
+            $b.OwnConsole | Should -BeFalse
+            $b.Arguments | Should -Match '^\S*WindowsPowerShell[\\/]v1\.0[\\/]powershell\.exe -NoProfile '
+            $b.Arguments | Should -Match '-File "?[^"]*Helpers[\\/]Invoke-ConsoleCapture\.ps1"? '
+            $b.Arguments | Should -Match ([regex]::Escape('-Exe C:\yc\y-cruncher.exe '))
+            $b.Arguments | Should -Match ([regex]::Escape('-OutFile "C:\my results\yc-bench.out.txt" -ExitFile "C:\my results\yc-bench.exit.txt"'))
+            $b.ExitFile | Should -Be 'C:\my results\yc-bench.exit.txt'
+            $b.OutFile | Should -Be 'C:\my results\yc-bench.out.txt'
             $s = Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'st'; kind = 'ycruncher-stress'; durationSec = 300; perTestSec = 60; memory = '8G' }) -ExePath 'C:\yc\y-cruncher.exe' -LogDir 'C:\r'
-            $s.Arguments | Should -Be 'skip-warnings pause:-2 stress -M:8G -D:60 -TL:300'
+            & $decode $s | Should -Be 'skip-warnings pause:-2 stress -M:8G -D:60 -TL:300'
             { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'x'; kind = 'ycruncher-bench'; size = '1b; calc' }) -ExePath 'C:\y.exe' -LogDir 'C:\r' } | Should -Throw '*Bad y-cruncher size*'
         }
     }
@@ -169,6 +180,41 @@ Describe 'Sensors and status rules' {
         }
     }
 
+    It 'keeps each step''s own peaks once a step is marked' {
+        InModuleScope BenchKit {
+            $s = [pscustomobject]@{ Samples = 0; PeakCpuTempC = $null; PeakGpuTempC = $null; MinPerfLimitPct = $null }
+            Add-BenchKitSensorSample -Session $s -Sample ([pscustomobject]@{ CpuTempC = 90; GpuTempC = 60; PerfLimitPct = 100 })
+            Enter-BenchKitSensorStep -Session $s
+            $s.StepPeakCpuTempC | Should -BeNullOrEmpty
+            Add-BenchKitSensorSample -Session $s -Sample ([pscustomobject]@{ CpuTempC = 71.26; GpuTempC = 40; PerfLimitPct = 100 })
+            Add-BenchKitSensorSample -Session $s -Sample ([pscustomobject]@{ CpuTempC = 65; GpuTempC = 45; PerfLimitPct = 100 })
+            $s.StepPeakCpuTempC | Should -Be 71.3
+            $s.StepPeakGpuTempC | Should -Be 45
+            $s.PeakCpuTempC | Should -Be 90
+            Enter-BenchKitSensorStep -Session $s
+            $s.StepPeakCpuTempC | Should -BeNullOrEmpty
+            { Enter-BenchKitSensorStep -Session $null } | Should -Not -Throw
+        }
+    }
+
+    It 'closes only processes running from the tool''s own folder, and refuses broad folders' {
+        InModuleScope BenchKit {
+            Mock Invoke-BenchKitKillTree { }
+            Mock Get-Process {
+                @([pscustomobject]@{ Id = 11; ProcessName = 'Cinebench'; Path = 'C:\Bench Kit\tools\cinebench\Cinebench.exe' },
+                    [pscustomobject]@{ Id = 12; ProcessName = 'Redshift'; Path = 'C:\Bench Kit\tools\cinebench\bin\rs.exe' },
+                    [pscustomobject]@{ Id = 13; ProcessName = 'other'; Path = 'C:\Bench Kit\tools\cinebench-old\x.exe' },
+                    [pscustomobject]@{ Id = 14; ProcessName = 'nopath'; Path = $null })
+            }
+            $closed = @(Close-BenchKitToolProcess -ExePath 'C:\Bench Kit\tools\cinebench\Cinebench.exe')
+            $closed | Should -Be @('Cinebench', 'Redshift')
+            Should -Invoke Invoke-BenchKitKillTree -Times 2 -Exactly
+            Should -Invoke Invoke-BenchKitKillTree -Times 1 -ParameterFilter { $ProcessId -eq 12 }
+            @(Close-BenchKitToolProcess -ExePath 'C:\tool.exe').Count | Should -Be 0
+            Should -Invoke Invoke-BenchKitKillTree -Times 2 -Exactly
+        }
+    }
+
     It 'finds the LHM library in user-scope and machine-scope winget portable folders' -Skip:($env:OS -ne 'Windows_NT') {
         $saved = @{ LOCALAPPDATA = $env:LOCALAPPDATA; ProgramFiles = $env:ProgramFiles; PF86 = ${env:ProgramFiles(x86)} }
         $base = Join-Path (Get-PSDrive TestDrive).Root 'lhm-find'
@@ -231,7 +277,7 @@ Describe 'Invoke-BenchKitRun' {
         Mock Get-BenchKitWheaEvent -ModuleName BenchKit { [pscustomobject]@{ Readable = $true; Events = @() } }
         Mock Invoke-BenchKitProcess -ModuleName BenchKit {
             & (Get-Module BenchKit) { Read-BenchKitSensor -Session $args[0] -Force } $Sensor
-            $text = if ($Command.Arguments -match 'Cinebench') { $cbOut } elseif ($Command.Arguments -match ' bench ') { $ycOut } else { $stressOut }
+            $text = if ($Command.OutFile -match 'cb-') { $cbOut } elseif ($Command.OutFile -match 'yc-bench') { $ycOut } else { $stressOut }
             [IO.File]::WriteAllText($Command.OutFile, $text)
             [pscustomobject]@{ ExitCode = 0; TimedOut = $false; DurationSec = 12.5 }
         }
@@ -252,6 +298,8 @@ Describe 'Invoke-BenchKitRun' {
         ($r.steps | Where-Object id -eq 'cb-multi').score.value | Should -Be 2345.67
         ($r.steps | Where-Object id -eq 'yc-bench').score.value | Should -Be 41.234
         $r.sensors.peakCpuTempC | Should -Be 82.5
+        ($r.steps | Where-Object id -eq 'yc-bench').peakCpuTempC | Should -Be 82.5
+        ($r.steps | Where-Object id -eq 'idle').peakGpuTempC | Should -Be 55
         Should -Invoke Undo-BenchKitTweak -ModuleName BenchKit -Times 1 -ParameterFilter { (@($Id) -join ',') -eq 'no-sleep-during-run' }
         @($r.tweaks | Where-Object status -eq 'Undone').id | Should -Be 'no-sleep-during-run'
 
@@ -264,6 +312,8 @@ Describe 'Invoke-BenchKitRun' {
         Test-Path (Join-Path ([IO.Path]::ChangeExtension($r.ResultPath, $null).TrimEnd('.')) 'progress.json') | Should -BeFalse
         $html = Get-Content $r.ReportPath -Raw
         $html | Should -Match '2345.67'
+        $html | Should -Match '<th>Peak CPU \(C\)</th>'
+        $html | Should -Match '<td>82.5</td>'
         $html | Should -Match 'stock &lt;b&gt;clocks&lt;/b&gt;'
         $html | Should -Not -Match '<script'
         Test-Path (Join-Path $root "results/$([IO.Path]::GetFileNameWithoutExtension($r.ResultPath))/cb-multi.out.txt") | Should -BeTrue
@@ -297,7 +347,7 @@ Describe 'Invoke-BenchKitRun' {
     It 'marks a step Unknown when no score is printed, and Fail on a non-zero exit' {
         Mock Invoke-BenchKitProcess -ModuleName BenchKit {
             [IO.File]::WriteAllText($Command.OutFile, 'nothing useful')
-            $code = if ($Command.Arguments -match 'stress') { 3 } else { 0 }
+            $code = if ($Command.OutFile -match 'stress') { 3 } else { 0 }
             [pscustomobject]@{ ExitCode = $code; TimedOut = $false; DurationSec = 1 }
         }
         $r = Invoke-BenchKitRun -Class $plain -Confirm:$false -WarningAction SilentlyContinue

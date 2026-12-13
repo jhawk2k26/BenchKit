@@ -28,22 +28,35 @@ function Invoke-BenchKitStep {
     $r = [ordered]@{
         id = $Step.id; name = (Get-BenchKitValue $Step 'name' $Step.id); kind = $Step.kind; tool = $toolId
         settings = [pscustomobject]$settings; status = 'Skipped'; score = $null; exitCode = $null; durationSec = 0; message = ''
+        peakCpuTempC = $null; peakGpuTempC = $null
     }
     Write-Verbose "Step $($Step.id): $($r.name)"
+    Enter-BenchKitSensorStep -Session $Sensor
+    # Every way out of this step records its own peak temperatures.
+    $finish = {
+        if ($Sensor -and $Sensor.PSObject.Properties['StepPeakCpuTempC']) {
+            $r.peakCpuTempC = $Sensor.StepPeakCpuTempC
+            $r.peakGpuTempC = $Sensor.StepPeakGpuTempC
+        }
+        [pscustomobject]$r
+    }
     try {
         if ($Step.kind -eq 'idle') {
             $r.durationSec = Invoke-BenchKitWait -Seconds ([int](Get-BenchKitValue $Step 'durationSec' 30)) -Sensor $Sensor
             $r.status = 'Pass'
-            return [pscustomobject]$r
+            return (& $finish)
         }
         $tool = if ($toolId -and $Tools.ContainsKey($toolId)) { $Tools[$toolId] } else { $null }
         if (-not $tool -or -not $tool.Installed -or -not $tool.Path) {
             $r.message = "$toolId is not installed. Install it with: Install-BenchKitTool -Id $toolId"
-            return [pscustomobject]$r
+            return (& $finish)
         }
         $cmd = Get-BenchKitStepCommand -Step $Step -ExePath $tool.Path -LogDir $LogDir
         if ($cmd.OutputDir) { New-Item -ItemType Directory -Path $cmd.OutputDir -Force | Out-Null }
         $proc = Invoke-BenchKitProcess -Command $cmd -TimeoutSec ([int](Get-BenchKitValue $Step 'timeoutSec' 0)) -Sensor $Sensor
+        # A tool that leaves a window or helper running would eat the next step's CPU.
+        $left = @(Close-BenchKitToolProcess -ExePath $tool.Path)
+        if ($left) { Write-Warning "$($Step.id): closed $($left -join ', ') still running after the step." }
         $r.exitCode = $proc.ExitCode
         $r.durationSec = $proc.DurationSec
         $text = ''
@@ -64,7 +77,7 @@ function Invoke-BenchKitStep {
         $r.message = $_.Exception.Message
         Write-Warning "$($Step.id): $($r.message)"
     }
-    [pscustomobject]$r
+    & $finish
 }
 
 function Get-BenchKitRunStatus {

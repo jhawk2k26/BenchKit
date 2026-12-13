@@ -20,7 +20,7 @@ $r = Get-BenchKitResult -Last 2; Compare-BenchKitResult $r[1] $r[0] | Format-Tab
 | standard | idle 60 s, Cinebench single, Cinebench multi (10 min minimum), y-cruncher 2.5b, stress 30 min | ~1 h |
 | overnight | as standard, Cinebench multi 30 min, stress 6 h | ~7 h |
 
-Times depend on the CPU. A step is `idle`, `cinebench` (`test` single or multi, `minDurationSec`), `ycruncher-bench` (`size`) or `ycruncher-stress` (`durationSec` total, `perTestSec`, optional `memory` like `8G`). Every tool step has a `timeoutSec`; past it the process tree is killed and the step fails.
+Times depend on the CPU. A step is `idle`, `cinebench` (`test` single or multi, `minDurationSec`), `ycruncher-bench` (`size`) or `ycruncher-stress` (`durationSec` total, `perTestSec`, optional `memory` like `8G`). Every tool step has a `timeoutSec`; past it the process tree is killed and the step fails. When a tool step ends, anything still running from that tool's folder is closed (the log says so), so it cannot eat the next step's CPU. Cinebench is closed as soon as its `CB` score line appears, because it otherwise stays open until someone closes it. y-cruncher runs in a visible console window of its own (`Helpers/Invoke-ConsoleCapture.ps1` under conhost) so you can watch it; BenchKit reads that window's text when it exits.
 
 A profile can change any step field or the `pass` block with `recipeOverrides`, for example `{ "quick": { "yc-stress": { "durationSec": 600 }, "pass": { "maxCpuTempC": 95 } } }`.
 
@@ -45,7 +45,7 @@ Command lines (checked 2026-12-12 against Maxon's tech-info page and y-cruncher'
 
 ## Sensors
 
-Peak CPU and GPU temperature come from `LibreHardwareMonitorLib.dll`, found in the winget package folder or Program Files, sampled every 5 s. Without elevation it usually cannot read CPU temperatures; without LHM nothing is recorded and the report says so. The lowest value of Windows' `% Performance Limit` counter (Processor Information, `_Total`) is recorded as a throttling hint; below 100 means Windows saw the CPU held under its nominal performance at some point. It never fails a run on its own.
+Peak CPU and GPU temperature come from `LibreHardwareMonitorLib.dll`, found in the winget package folder or Program Files, sampled every 5 s. Each step also records its own peaks (`peakCpuTempC`, `peakGpuTempC`), shown as columns in the report's Steps table; results saved before 2026-12-13 have none. Without elevation it usually cannot read CPU temperatures; without LHM nothing is recorded and the report says so. The lowest value of Windows' `% Performance Limit` counter (Processor Information, `_Total`) is recorded as a throttling hint; below 100 means Windows saw the CPU held under its nominal performance at some point. It never fails a run on its own.
 
 ## Known limits
 

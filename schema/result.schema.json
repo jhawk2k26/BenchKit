@@ -47,7 +47,9 @@
           },
           "exitCode": { "type": ["integer", "null"] },
           "durationSec": { "type": "number" },
-          "message": { "type": "string" }
+          "message": { "type": "string" },
+          "peakCpuTempC": { "type": ["number", "null"], "description": "Hottest CPU reading during this step (older results do not have it)." },
+          "peakGpuTempC": { "type": ["number", "null"], "description": "Hottest GPU reading during this step (older results do not have it)." }
         }
       }
     },
