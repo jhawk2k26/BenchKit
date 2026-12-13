@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "verified": "2026-12-13",
+  "sources": {
+    "trayList": "HKCU\\Control Panel\\NotifyIconSettings\\<id>\\ExecutablePath, read on the owner's PC 2026-12-13; paths start with a KNOWNFOLDERID such as {6D809377-6AF0-444B-8957-A3773F02200E}. Undocumented.",
+    "gpuCounter": "\\GPU Engine(*)\\Utilization Percentage, instances named pid_<pid>_luid_..._engtype_<type>, read on the owner's PC 2026-12-13.",
+    "oneDriveShutdown": "OneDrive.exe /shutdown (and /background to start it again): community docs, no official Microsoft page."
+  },
+  "sampleSec": 5,
+  "politeTimeoutSec": 10,
+  "comeBackWaitSec": 5,
+  "thresholds": {
+    "high": { "cpuPct": 5, "ramMB": 1024, "diskMBps": 10, "gpuPct": 5 },
+    "medium": { "cpuPct": 1, "ramMB": 300, "diskMBps": 1, "gpuPct": 1 },
+    "listOther": { "cpuPct": 1, "ramMB": 300, "diskMBps": 1, "gpuPct": 1 }
+  },
+  "neverTouch": {
+    "names": [
+      "explorer.exe", "dwm.exe", "csrss.exe", "winlogon.exe", "fontdrvhost.exe", "sihost.exe", "ctfmon.exe", "conhost.exe", "OpenConsole.exe",
+      "LibreHardwareMonitor.exe", "HWiNFO64.exe", "HWiNFO32.exe", "OCCT.exe", "MSIAfterburner.exe", "RTSS.exe", "RTSSHooksLoader64.exe", "EncoderServer.exe",
+      "cpuz.exe", "cpuz_x64.exe", "GPU-Z.exe", "CrystalDiskMark.exe", "DiskMark64.exe", "DiskInfo64.exe", "FurMark.exe", "furmark_gui.exe", "3DMark.exe",
+      "Cinebench.exe", "y-cruncher.exe",
+      "MsMpEng.exe", "NisSrv.exe", "SecurityHealthSystray.exe", "SecurityHealthService.exe", "MpDefenderCoreService.exe",
+      "avp.exe", "avpui.exe", "AvastUI.exe", "AvastSvc.exe", "avgui.exe", "AVGSvc.exe", "bdagent.exe", "bdservicehost.exe", "mbam.exe", "MBAMService.exe", "mbamtray.exe",
+      "ekrn.exe", "egui.exe", "ccSvcHst.exe", "NortonUI.exe", "WRSA.exe", "SophosUI.exe", "McUICnt.exe", "mcshield.exe",
+      "RtkAudUService64.exe", "RAVBg64.exe", "RAVCpl64.exe", "WavesSvc64.exe", "NahimicSvc64.exe", "NahimicSvc32.exe", "MaxxAudioPro.exe", "audiodg.exe",
+      "NVDisplay.Container.exe", "nvcontainer.exe", "igfxEM.exe", "igfxHK.exe", "igfxTray.exe", "atieclxx.exe", "AMDRSServ.exe", "amdfendrsr.exe",
+      "pwsh.exe", "powershell.exe", "WindowsTerminal.exe"
+    ],
+    "pathPatterns": ["\\\\Windows Defender\\\\", "\\\\Windows Security\\\\", "\\\\DriverStore\\\\"],
+    "x3dDualNames": ["GameBar.exe", "GameBarFTServer.exe", "GameBarPresenceWriter.exe", "XboxGameBarWidgets.exe"],
+    "x3dDualPathPatterns": ["\\\\Microsoft\\.XboxGamingOverlay_"]
+  },
+  "windowsBusy": {
+    "cpuPct": 2,
+    "names": {
+      "TiWorker.exe": "Windows Update is installing",
+      "TrustedInstaller.exe": "Windows Update is installing",
+      "MoUsoCoreWorker.exe": "Windows Update is working",
+      "wuauclt.exe": "Windows Update is working",
+      "SearchIndexer.exe": "the Search indexer is working",
+      "SearchProtocolHost.exe": "the Search indexer is working",
+      "MsMpEng.exe": "Microsoft Defender is scanning",
+      "MpCmdRun.exe": "Microsoft Defender is scanning",
+      "CompatTelRunner.exe": "Windows telemetry is running"
+    }
+  },
+  "exitCommands": {
+    "OneDrive.exe": "/shutdown"
+  },
+  "selfRestarting": [
+    "ArmouryCrate.exe", "ArmouryCrate.UserSessionHelper.exe", "iCUE.exe", "lghub.exe", "lghub_agent.exe", "lghub_system_tray.exe", "RazerAppEngine.exe", "Razer Synapse 3.exe", "Razer Central.exe"
+  ]
+}

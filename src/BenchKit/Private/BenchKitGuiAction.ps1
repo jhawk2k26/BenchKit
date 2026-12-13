@@ -25,20 +25,29 @@ if ($What -contains 'Tweaks') {
 }
 if ($What -contains 'Recipes') { Get-BenchKitRecipe -Class $Class | ForEach-Object { [pscustomobject]@{ Kind = 'Recipe'; Value = $_ } } }
 if ($What -contains 'Results') { Get-BenchKitResult | ForEach-Object { [pscustomobject]@{ Kind = 'Result'; Value = $_ } } }
+if ($What -contains 'Closed') { Get-BenchKitBackgroundApp -Closed | ForEach-Object { [pscustomobject]@{ Kind = 'Closed'; Value = $_ } } }
 '@
         }
         'Install' { 'param([string[]]$Id, [bool]$Force, [bool]$Preview) Install-BenchKitTool -Id $Id -Force:$Force -WhatIf:$Preview -Confirm:$false' }
         'Tweak' { 'param([string[]]$Id, [bool]$Preview) Invoke-BenchKitTweak -Id $Id -WhatIf:$Preview -Confirm:$false' }
         'Undo' { 'param([string[]]$Id) if ($Id) { Undo-BenchKitTweak -Id $Id -Confirm:$false } else { Undo-BenchKitTweak -Confirm:$false }' }
         'RestorePoint' { 'New-BenchKitRestorePoint -Confirm:$false' }
-        'Run' { 'param($Class, [string]$Recipe, [string]$Notes, [bool]$NoTweaks, [bool]$OpenReport, [bool]$Preview) Invoke-BenchKitRun -Recipe $Recipe -Class $Class -Notes $Notes -NoTweaks:$NoTweaks -OpenReport:$OpenReport -WhatIf:$Preview -Confirm:$false -Verbose' }
+        'Run' {
+            # AfterRun Later: the window asks about closed apps itself, on the Run tab.
+            @'
+param($Class, [string]$Recipe, [string]$Notes, [bool]$NoTweaks, [bool]$OpenReport, [bool]$Preview, [string[]]$BackgroundId)
+$close = @{}
+if ($BackgroundId) { $close.BackgroundId = $BackgroundId }
+Invoke-BenchKitRun -Recipe $Recipe -Class $Class -Notes $Notes -NoTweaks:$NoTweaks -OpenReport:$OpenReport -AfterRun Later -WhatIf:$Preview -Confirm:$false -Verbose @close
+'@
+        }
     }
 }
 
 function Invoke-BenchKitGuiRefresh {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('Tools', 'Tweaks', 'Recipes', 'Results')][string[]]$What,
+        [Parameter(Mandatory)][ValidateSet('Tools', 'Tweaks', 'Recipes', 'Results', 'Closed')][string[]]$What,
         [switch]$Recover
     )
 
@@ -128,23 +137,32 @@ function Invoke-BenchKitGuiRestorePoint {
 
 function Invoke-BenchKitGuiRun {
     [CmdletBinding()]
-    param([switch]$Preview)
+    # -Again: the after-run prompt's "Run again": same recipe, closed apps stay closed, no question.
+    param([switch]$Preview, [switch]$Again)
 
     $gui = $script:BenchKitGui
     $recipe = Get-BenchKitGuiRecipe
     if (-not $recipe) { Write-BenchKitGuiLog 'Recipes are not loaded yet.'; return }
-    if (-not $Preview) {
+    $closeIds = @()
+    if (-not $Again -and (Get-BenchKitGuiValue -Name 'RunCloseBackground' -Default $false)) {
+        $closeIds = @(Get-BenchKitGuiChecked -Table Background)
+        if (-not $closeIds) { Write-BenchKitGuiLog 'No background app is checked (scan on the Background tab first); the run closes none.' }
+    }
+    if (-not $Preview -and -not $Again) {
         $question = "Start '$($recipe.Name)'? $($recipe.Description)`n`nStress tests can crash an unstable PC, overheat it, or lose unsaved work. Save your work first."
+        if ($closeIds) { $question += "`n`nThese background apps are closed politely first: $($closeIds -join ', '). Save your work in them." }
         if (-not $gui.IsAdmin) { $question += "`n`nNot elevated: the run will have no CPU temperatures and will skip its run tweaks." }
         if (-not (Show-BenchKitGuiConfirm -Message $question -Title 'Start run')) { return }
     }
+    if ($Again -and $gui.Controls['AfterRunPanel']) { $gui.Controls['AfterRunPanel'].Visibility = 'Collapsed' }
     $arguments = @{
-        Class      = $gui.Class
-        Recipe     = [string]$recipe.Id
-        Notes      = [string](Get-BenchKitGuiValue -Name 'RunNotes' -Default '')
-        NoTweaks   = [bool](Get-BenchKitGuiValue -Name 'RunNoTweaks' -Default $false)
-        OpenReport = [bool](Get-BenchKitGuiValue -Name 'RunOpenReport' -Default $false)
-        Preview    = [bool]$Preview
+        Class        = $gui.Class
+        Recipe       = [string]$recipe.Id
+        Notes        = [string](Get-BenchKitGuiValue -Name 'RunNotes' -Default '')
+        NoTweaks     = [bool](Get-BenchKitGuiValue -Name 'RunNoTweaks' -Default $false)
+        OpenReport   = [bool](Get-BenchKitGuiValue -Name 'RunOpenReport' -Default $false)
+        Preview      = [bool]$Preview
+        BackgroundId = $closeIds
     }
     $name = if ($Preview) { "Preview run $($recipe.Id)" } else { "Run $($recipe.Id)" }
     [void](Invoke-BenchKitGuiJob -Name $name -Script (Get-BenchKitGuiScript -Name Run) -Arguments $arguments -OnDone {
@@ -159,7 +177,8 @@ function Invoke-BenchKitGuiRun {
             $label = $script:BenchKitGui.Controls['RunStatus']
             if ($label) { $label.Text = "Last run: $status" }
             Write-BenchKitGuiLog "  Run status: $status"
-            Invoke-BenchKitGuiRefresh -What Results
+            # Closed apps show the Restart / Keep off / Run again prompt on the Run tab.
+            Invoke-BenchKitGuiRefresh -What Results, Closed
         })
 }
 

@@ -4,6 +4,12 @@
   "title": "BenchKit run result",
   "description": "results/<timestamp>.json written by Invoke-BenchKitRun. Local file; the shareable, sanitized form comes in Phase 6.",
   "type": "object",
+  "definitions": {
+    "sessionLoad": {
+      "type": ["object", "null"],
+      "properties": { "cpuPct": { "type": "number" }, "ramMB": { "type": "number" } }
+    }
+  },
   "required": ["schemaVersion", "benchkitVersion", "startedAt", "endedAt", "status", "reasons", "recipe", "class", "hardware", "steps", "sensors", "whea", "tweaks", "notes"],
   "properties": {
     "schemaVersion": { "const": 1 },
@@ -75,6 +81,18 @@
       }
     },
     "tweaks": { "type": "array" },
+    "background": {
+      "description": "Background apps closed for the run (Phase 5). Names only, never paths. Null or missing when BenchKit closed nothing and had nothing closed.",
+      "type": ["object", "null"],
+      "properties": {
+        "closed": { "type": "array", "items": { "type": "string" } },
+        "notClosed": { "type": "array", "items": { "type": "string" } },
+        "cameBack": { "type": "array", "items": { "type": "string" } },
+        "stillClosed": { "type": "array", "items": { "type": "string" } },
+        "loadBefore": { "$ref": "#/definitions/sessionLoad" },
+        "loadAfter": { "$ref": "#/definitions/sessionLoad" }
+      }
+    },
     "notes": { "type": "string" }
   }
 }

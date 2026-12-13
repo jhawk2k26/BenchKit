@@ -38,9 +38,17 @@ function Invoke-BenchKitGuiCommand {
             'ReportOpenFolder' { Invoke-BenchKitGuiReport -Action Folder }
             'ReportSaveNote' { Invoke-BenchKitGuiReport -Action Note }
             'ReportCompare' { Invoke-BenchKitGuiReport -Action Compare }
+            'BackgroundScan' { Invoke-BenchKitGuiBackground -Action Scan }
+            'BackgroundPreview' { Invoke-BenchKitGuiBackground -Action Preview }
+            'BackgroundClose' { Invoke-BenchKitGuiBackground -Action Close }
+            'BackgroundKill' { Invoke-BenchKitGuiBackground -Action Kill }
+            'BackgroundRestore' { Invoke-BenchKitGuiBackground -Action Restore }
+            'AfterRestart' { Invoke-BenchKitGuiBackground -Action Restore }
+            'AfterKeepOff' { Invoke-BenchKitGuiBackground -Action KeepOff }
+            'AfterRunAgain' { Invoke-BenchKitGuiRun -Again }
             'ElevateButton' { Invoke-BenchKitGuiElevate }
             'LogClear' { $gui.Log.Clear(); if ($gui.Controls['LogBox']) { $gui.Controls['LogBox'].Clear() } }
-            'Loaded' { Invoke-BenchKitGuiRefresh -What Tools, Tweaks, Recipes, Results -Recover }
+            'Loaded' { Invoke-BenchKitGuiRefresh -What Tools, Tweaks, Recipes, Results, Closed -Recover }
             'Tick' { Sync-BenchKitGuiJob }
             default { Write-BenchKitGuiLog "No action is wired to '$Name'." }
         }
@@ -58,6 +66,7 @@ function Get-BenchKitGuiClickName {
         'TweaksRefresh', 'TweaksAll', 'TweaksPreview', 'TweaksApply', 'TweaksUndo', 'TweaksUndoAll', 'TweaksRestorePoint',
         'RunPreview', 'RunStart', 'StopButton',
         'ReportRefresh', 'ReportOpen', 'ReportSaveAs', 'ReportOpenFolder', 'ReportSaveNote', 'ReportCompare',
+        'BackgroundScan', 'BackgroundPreview', 'BackgroundClose', 'BackgroundKill', 'BackgroundRestore', 'AfterRestart', 'AfterKeepOff', 'AfterRunAgain',
         'ElevateButton', 'LogClear')
 }
 

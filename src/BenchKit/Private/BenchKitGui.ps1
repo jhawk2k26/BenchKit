@@ -26,11 +26,14 @@ function Get-BenchKitGuiParity {
         'Undo-BenchKitTweak'       = @('TweaksUndo', 'TweaksUndoAll')
         'New-BenchKitRestorePoint' = @('TweaksRestorePoint')
         'Get-BenchKitRecipe'       = @('RunRecipe', 'RunSteps')
-        'Invoke-BenchKitRun'       = @('RunStart', 'RunPreview', 'StopButton', 'RunNotes', 'RunNoTweaks', 'RunOpenReport')
+        'Invoke-BenchKitRun'       = @('RunStart', 'RunPreview', 'StopButton', 'RunNotes', 'RunNoTweaks', 'RunOpenReport', 'RunCloseBackground', 'AfterRunAgain')
         'Get-BenchKitResult'       = @('ReportGrid', 'ReportRefresh')
         'Export-BenchKitReport'    = @('ReportOpen', 'ReportSaveAs')
         'Set-BenchKitResultNote'   = @('ReportNotes', 'ReportSaveNote', 'ReportAppendNote')
         'Compare-BenchKitResult'   = @('ReportCompare', 'ReportTolerance', 'ReportSwap', 'CompareGrid')
+        'Get-BenchKitBackgroundApp' = @('BackgroundGrid', 'BackgroundScan', 'BackgroundClosedText')
+        'Stop-BenchKitBackgroundApp' = @('BackgroundPreview', 'BackgroundClose', 'BackgroundKill')
+        'Start-BenchKitBackgroundApp' = @('BackgroundRestore', 'AfterRestart', 'AfterKeepOff')
     }
     $map
 }
@@ -58,6 +61,7 @@ function Initialize-BenchKitGuiState {
         Steps   = @('Id', 'Name', 'Kind', 'Tool', 'Settings')
         Results = @('Path', 'Started', 'Recipe', 'Status', 'Scores', 'PeakCpu', 'PeakGpu', 'Notes')
         Compare = @('Metric', 'Unit', 'Reference', 'Difference', 'Delta', 'DeltaPct', 'Verdict')
+        Background = @('Selected', 'Id', 'Impact', 'Name', 'Source', 'CpuPct', 'RamMB', 'DiskMBps', 'GpuPct', 'Processes', 'Note')
     }
     $tables = @{}
     foreach ($name in $columns.Keys) {
@@ -77,11 +81,13 @@ function Initialize-BenchKitGuiState {
         Timer         = $null
         Class         = $null
         Recipes       = @()
+        Closed        = @()
         IsAdmin       = $false
         CloseWhenDone = $false
         # Buttons that start work; disabled while a job runs.
         Actions       = @('ToolsRefresh', 'ToolsPreview', 'ToolsInstall', 'TweaksRefresh', 'TweaksPreview', 'TweaksApply', 'TweaksUndo',
-            'TweaksUndoAll', 'TweaksRestorePoint', 'RunPreview', 'RunStart', 'ReportRefresh', 'ElevateButton')
+            'TweaksUndoAll', 'TweaksRestorePoint', 'RunPreview', 'RunStart', 'ReportRefresh', 'ElevateButton',
+            'BackgroundScan', 'BackgroundPreview', 'BackgroundClose', 'BackgroundKill', 'BackgroundRestore', 'AfterRestart', 'AfterRunAgain')
     }
 }
 
@@ -116,6 +122,13 @@ function Initialize-BenchKitGuiWindow {
     $c.RunSteps.ItemsSource = $gui.Tables.Steps.DefaultView
     $c.ReportGrid.ItemsSource = $gui.Tables.Results.DefaultView
     $c.CompareGrid.ItemsSource = $gui.Tables.Compare.DefaultView
+    $c.BackgroundGrid.ItemsSource = $gui.Tables.Background.DefaultView
+    # Group the Background grid by impact; the scan already lists High, Medium, Low in order.
+    try {
+        $view = [Windows.Data.CollectionViewSource]::GetDefaultView($c.BackgroundGrid.ItemsSource)
+        if ($view -and $view.CanGroup) { $view.GroupDescriptions.Add((New-Object -TypeName Windows.Data.PropertyGroupDescription -ArgumentList 'Impact')) }
+    }
+    catch { Write-Verbose "Background grid not grouped: $($_.Exception.Message)" }
     $c.AdminText.Text = if ($gui.IsAdmin) { 'Running as administrator' } else { 'Not elevated: no CPU temperatures, no tweaks' }
     $c.ElevateButton.Visibility = if ($gui.IsAdmin) { 'Collapsed' } else { 'Visible' }
     $c.InfoText.Text = Get-BenchKitGuiInfoText -Info (Get-BenchKitInfo)

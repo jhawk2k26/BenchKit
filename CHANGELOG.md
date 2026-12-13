@@ -2,6 +2,7 @@
 
 ## Unreleased (v2 rewrite)
 
+- Phase 5: background apps. Scan (Tray, Startup, Other) with 5 s of CPU, RAM, I/O and GPU load grouped by impact, polite close or explicit kill, crash-safe restore as the normal user, `Invoke-BenchKitRun -CloseBackground` with a `background` block in the result and report, Background tab and an after-run prompt. See docs/background.md.
 - Runs: Cinebench is closed once its score is printed, leftover tool processes are closed after each step, y-cruncher runs in a visible window, and the report shows peak CPU and GPU temperature per step.
 - Phase 4: WPF window (Tools, Tweaks, Run, Report, Share placeholder) over the module, `BenchKit.ps1` launcher with console commands, `BenchKit.cmd`, `Show-BenchKitGui`.
 - Phase 3: recipes (quick, standard, overnight), Cinebench 2026 and y-cruncher automation, sensor and WHEA capture, result JSON with schema, self-contained HTML report, notes, compare.

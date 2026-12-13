@@ -14,11 +14,20 @@ function Invoke-BenchKitRun {
     Run elevated for CPU temperatures and for the tweaks' restore point; without
     elevation the run still happens, without those.
 
+    -CloseBackground closes background apps first (every High and Medium impact app from
+    Get-BenchKitBackgroundApp), -BackgroundId closes exactly the ones named. The result
+    gets a background block: the names closed and the session load before and after.
+    Afterwards -AfterRun Ask (the default, in a console) asks: restart them, keep them off
+    (until you restart them or Windows restarts; nothing is disabled) or run again.
+
     .EXAMPLE
     Invoke-BenchKitRun -WhatIf
 
     .EXAMPLE
     Invoke-BenchKitRun -Recipe standard -Notes 'Stock settings, fresh paste' -OpenReport
+
+    .EXAMPLE
+    Invoke-BenchKitRun -CloseBackground -AfterRun Restart
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
     [OutputType([pscustomobject])]
@@ -33,7 +42,18 @@ function Invoke-BenchKitRun {
         # Skip the run-scoped tweaks (sleep and display timeouts).
         [switch]$NoTweaks,
 
-        [switch]$OpenReport
+        [switch]$OpenReport,
+
+        # Close the High and Medium impact background apps before the run.
+        [switch]$CloseBackground,
+
+        # Close exactly these background apps (ids from Get-BenchKitBackgroundApp) before the run.
+        [string[]]$BackgroundId,
+
+        # What to do with closed apps afterwards. Ask works in a console; elsewhere it acts as
+        # KeepOff. Later does nothing and says nothing (the GUI asks by itself).
+        [ValidateSet('Ask', 'Restart', 'KeepOff', 'Later')]
+        [string]$AfterRun = 'Ask'
     )
 
     if (-not $Class) { $Class = Get-BenchKitClass }
@@ -52,11 +72,18 @@ function Invoke-BenchKitRun {
             [pscustomobject]@{ Id = $s.id; Name = $s.name; Status = 'WhatIf'; Message = $msg }
         }
         if (-not $NoTweaks) { Get-BenchKitTweak -Class $Class -Scope Run | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Name = $_.Name; Status = 'WhatIf'; Message = "Tweak for the run: $($_.Current) -> $($_.Target)" } } }
+        if ($CloseBackground -or $BackgroundId) {
+            $ids = if ($BackgroundId) { $BackgroundId } else { @(Get-BenchKitBackgroundApp -Class $Class | Where-Object { $_.Suggested } | ForEach-Object { $_.Id }) }
+            if ($ids) { Stop-BenchKitBackgroundApp -Id $ids -Class $Class -WhatIf }
+        }
         return
     }
     # A run that died (crash, power loss, closed console) left a progress file and maybe run tweaks.
     foreach ($line in @(Resolve-BenchKitInterruptedRun)) { Write-Warning $line }
     foreach ($m in $missing) { Write-Warning "$m is not installed; its steps will be skipped. Install-BenchKitTool -Id $m" }
+    $background = $null
+    if ($CloseBackground -or $BackgroundId) { $background = Close-BenchKitRunBackground -Class $Class -Id $BackgroundId }
+    elseif (@(Read-BenchKitBackgroundStore)) { $background = Get-BenchKitBackgroundBlock }
 
     $started = Get-Date
     $stamp = $started.ToString('yyyyMMdd-HHmmss')
@@ -128,6 +155,7 @@ function Invoke-BenchKitRun {
             sensors         = $sensorData
             whea            = [pscustomobject][ordered]@{ readable = [bool]$whea.Readable; count = @($whea.Events).Count; events = @($whea.Events) }
             tweaks          = $tweakLog.ToArray()
+            background      = $background
             notes           = $Notes
         }
         $jsonPath = Save-BenchKitResult -Result $result -Path (Join-Path -Path $resultsDir -ChildPath "$stamp.json")
@@ -140,4 +168,23 @@ function Invoke-BenchKitRun {
     $result | Add-Member -NotePropertyName ResultPath -NotePropertyValue $jsonPath -PassThru |
         Add-Member -NotePropertyName ReportPath -NotePropertyValue $htmlPath -PassThru
     if ($OpenReport) { Invoke-Item -LiteralPath $htmlPath }
+
+    # Apps BenchKit closed (in this run or an earlier one) and has not restored.
+    $pending = @(Read-BenchKitBackgroundStore | ForEach-Object { [string]$_.name })
+    if (-not $pending -or $AfterRun -eq 'Later') { return }
+    $choice = $AfterRun
+    if ($choice -eq 'Ask') { $choice = if (Test-BenchKitInteractive) { Read-BenchKitBackgroundChoice -Name $pending } else { 'KeepOff' } }
+    switch ($choice) {
+        'Restart' {
+            foreach ($r in @(Start-BenchKitBackgroundApp -Confirm:$false)) {
+                Write-Verbose ('{0}: {1}. {2}' -f $r.Name, $r.Status, $r.Message)
+                if ($r.Status -notin 'Restarted', 'AlreadyRunning') { Write-Warning "$($r.Name): $($r.Message)" }
+            }
+        }
+        'KeepOff' { Write-Warning ('Still closed: {0}. They stay off only until you restart them (Start-BenchKitBackgroundApp) or Windows restarts. Nothing was disabled.' -f ($pending -join ', ')) }
+        'Again' {
+            $again = @{ Recipe = $Recipe; Class = $Class; Notes = $Notes; NoTweaks = $NoTweaks; OpenReport = $OpenReport; AfterRun = $AfterRun; Confirm = $false }
+            Invoke-BenchKitRun @again
+        }
+    }
 }

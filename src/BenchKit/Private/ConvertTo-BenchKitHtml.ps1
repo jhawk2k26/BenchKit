@@ -81,6 +81,20 @@ function ConvertTo-BenchKitHtml {
         & $add '</table>'
     }
 
+    $bg = Get-BenchKitValue $Result 'background' $null
+    if ($bg) {
+        $names = { param($k) $v = @(Get-BenchKitValue $bg $k @()); if ($v) { $v -join ', ' } else { 'none' } }
+        $load = { param($k) $l = Get-BenchKitValue $bg $k $null; if ($l) { '{0}% CPU, {1} MB RAM' -f $l.cpuPct, $l.ramMB } else { $null } }
+        & $add '<h2>Background apps</h2><table>'
+        & $add (& $row @('Closed for this run', (& $names 'closed')))
+        & $add (& $row @('Would not close', (& $names 'notClosed')))
+        & $add (& $row @('Came back by themselves', (& $names 'cameBack')))
+        & $add (& $row @('Still closed by BenchKit', (& $names 'stillClosed')))
+        & $add (& $row @('User session load before', (& $load 'loadBefore')))
+        & $add (& $row @('User session load after', (& $load 'loadAfter')))
+        & $add '</table>'
+    }
+
     & $add '<h2>Notes</h2>'
     $notes = [string](Get-BenchKitValue $Result 'notes' '')
     if ($notes) { & $add "<pre>$(& $e $notes)</pre>" } else { & $add '<p class="muted">None. Add some with Set-BenchKitResultNote.</p>' }

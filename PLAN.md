@@ -76,7 +76,7 @@ After each completed run, ask once, clearly and skippably, to share. Show the ex
 - [x] 2 Tweaks. A small reversible set driven by profile (power plan, Game DVR capture, sleep and display timeouts during runs). Detect, apply, undo, restore point.
 - [x] 3 Run and report. Recipes, Cinebench and y-cruncher automation, sensor and WHEA capture, JSON, HTML report, notes, compare.
 - [x] 4 GUI. One WPF window over the module: Tools, Tweaks, Run, Report, Share. Full CLI parity.
-- [ ] 5 Background apps. Before a run, find what is running behind the benchmark, show its load, close what the user picks, and offer to bring it back afterwards.
+- [x] 5 Background apps. Before a run, find what is running behind the benchmark, show its load, close what the user picks, and offer to bring it back afterwards.
   - Scan (`Get-BenchKitBackgroundApp`): processes in the user's session that are not part of Windows, tagged Tray (path matches an `ExecutablePath` under `HKCU\Control Panel\NotifyIconSettings`, the list the Windows 11 tray settings page reads), Startup (Run keys, Startup folder, logon scheduled tasks) or Other (any user process above the load threshold).
   - Load: sample each for about 5 s: CPU %, RAM, disk read/write rate, GPU % where the GPU Engine counter exists. Group High, Medium, Low impact. Thresholds, the never-touch list and known polite exit commands (such as `OneDrive.exe /shutdown`) live in `data/background.json`.
   - Never listed, never closed: Windows processes and services, security software, driver and audio service processes, BenchKit, LibreHardwareMonitor, the tools a recipe uses, and Xbox Game Bar / Game Mode on dual-CCD X3D CPUs (rule 7).

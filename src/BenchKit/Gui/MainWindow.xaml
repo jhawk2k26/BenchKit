@@ -137,6 +137,52 @@
         </DockPanel>
       </TabItem>
 
+      <!-- Background apps -->
+      <TabItem x:Name="TabBackground" Header="Background">
+        <DockPanel Margin="8">
+          <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap"
+                     Text="Apps running behind the benchmark, with about 5 seconds of load. High and Medium impact apps are checked. Windows, security software, drivers and BenchKit's tools are never listed. Closing asks the app politely; nothing is disabled, and apps that start with Windows come back after a restart."/>
+          <TextBlock x:Name="BackgroundClosedText" DockPanel.Dock="Top" Margin="0,6,0,0" FontWeight="SemiBold" TextWrapping="Wrap" Text=""/>
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
+            <Button x:Name="BackgroundScan" Content="Scan" FontWeight="SemiBold"/>
+            <Button x:Name="BackgroundPreview" Content="Preview close"/>
+            <Button x:Name="BackgroundClose" Content="Close checked"/>
+            <Button x:Name="BackgroundKill" Content="Kill checked..."/>
+            <Button x:Name="BackgroundRestore" Content="Restore closed apps"/>
+          </StackPanel>
+          <DataGrid x:Name="BackgroundGrid">
+            <DataGrid.GroupStyle>
+              <GroupStyle>
+                <GroupStyle.HeaderTemplate>
+                  <DataTemplate>
+                    <TextBlock FontWeight="SemiBold" Margin="4,6,0,2">
+                      <Run Text="{Binding Name, Mode=OneWay}"/><Run Text=" impact"/>
+                    </TextBlock>
+                  </DataTemplate>
+                </GroupStyle.HeaderTemplate>
+              </GroupStyle>
+            </DataGrid.GroupStyle>
+            <DataGrid.Columns>
+              <DataGridTemplateColumn Header="" Width="34">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <CheckBox Margin="0" HorizontalAlignment="Center" IsChecked="{Binding Selected, UpdateSourceTrigger=PropertyChanged}"/>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="App" Width="3*" IsReadOnly="True" Binding="{Binding Name}"/>
+              <DataGridTextColumn Header="From" Width="*" IsReadOnly="True" Binding="{Binding Source}"/>
+              <DataGridTextColumn Header="CPU %" Width="*" IsReadOnly="True" Binding="{Binding CpuPct}"/>
+              <DataGridTextColumn Header="RAM MB" Width="*" IsReadOnly="True" Binding="{Binding RamMB}"/>
+              <DataGridTextColumn Header="Disk MB/s" Width="*" IsReadOnly="True" Binding="{Binding DiskMBps}"/>
+              <DataGridTextColumn Header="GPU %" Width="*" IsReadOnly="True" Binding="{Binding GpuPct}"/>
+              <DataGridTextColumn Header="Processes" Width="*" IsReadOnly="True" Binding="{Binding Processes}"/>
+              <DataGridTextColumn Header="Note" Width="3*" IsReadOnly="True" Binding="{Binding Note}"/>
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
       <!-- Run -->
       <TabItem x:Name="TabRun" Header="Run">
         <DockPanel Margin="8">
@@ -152,8 +198,21 @@
             <Button x:Name="RunStart" Content="Start run" FontWeight="SemiBold"/>
             <CheckBox x:Name="RunNoTweaks" Content="Skip run tweaks (-NoTweaks)"/>
             <CheckBox x:Name="RunOpenReport" Content="Open report when done" IsChecked="True"/>
+            <CheckBox x:Name="RunCloseBackground" Content="Close the apps checked on the Background tab first"/>
             <TextBlock x:Name="RunStatus" VerticalAlignment="Center" FontWeight="SemiBold" Text=""/>
           </StackPanel>
+          <Border x:Name="AfterRunPanel" DockPanel.Dock="Bottom" Visibility="Collapsed" BorderBrush="DarkOrange" BorderThickness="1" Padding="8" Margin="0,0,0,8">
+            <StackPanel>
+              <TextBlock x:Name="AfterRunText" FontWeight="SemiBold" TextWrapping="Wrap" Text=""/>
+              <TextBlock Margin="0,2,0,6" Foreground="Gray" TextWrapping="Wrap"
+                         Text="Keep them off: they stay closed only until you restart them or Windows restarts. Nothing is disabled."/>
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="AfterRestart" Content="Restart them" FontWeight="SemiBold"/>
+                <Button x:Name="AfterKeepOff" Content="Keep them off"/>
+                <Button x:Name="AfterRunAgain" Content="Run again"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
           <DockPanel DockPanel.Dock="Bottom" Margin="0,0,0,8">
             <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,6,0" Text="Notes for this run:"/>
             <TextBox x:Name="RunNotes"/>

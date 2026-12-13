@@ -16,7 +16,8 @@ One WPF window (`src/BenchKit/Gui/MainWindow.xaml`) over the module. It has no l
 |---|---|---|
 | Tools | list, check, install | `Get-BenchKitTool`, `Install-BenchKitTool` (`-Force`, `-WhatIf`) |
 | Tweaks | list by class or all, by scope; apply, undo, restore point | `Get-BenchKitTweak`, `Invoke-BenchKitTweak`, `Undo-BenchKitTweak`, `New-BenchKitRestorePoint` |
-| Run | pick a recipe, see its steps, notes, start, stop | `Get-BenchKitRecipe`, `Invoke-BenchKitRun` (`-Notes`, `-NoTweaks`, `-OpenReport`, `-WhatIf`) |
+| Background | scan apps with their load (grouped by impact), close, kill, restore | `Get-BenchKitBackgroundApp`, `Stop-BenchKitBackgroundApp` (`-Kill`, `-WhatIf`), `Start-BenchKitBackgroundApp` |
+| Run | pick a recipe, see its steps, notes, close checked background apps, start, stop; afterwards Restart them, Keep them off, Run again | `Get-BenchKitRecipe`, `Invoke-BenchKitRun` (`-Notes`, `-NoTweaks`, `-OpenReport`, `-BackgroundId`, `-WhatIf`) |
 | Report | list results, open or save the HTML report, edit notes, compare two runs | `Get-BenchKitResult`, `Export-BenchKitReport`, `Set-BenchKitResultNote`, `Compare-BenchKitResult` |
 | Share | placeholder, button disabled | none yet (Phase 6). Nothing is uploaded. |
 
@@ -42,6 +43,7 @@ Before anything changes the PC the window asks, with the list: the tools to inst
 | tweaks, apply, undo, restore-point | `Get-BenchKitTweak`, `Invoke-BenchKitTweak`, `Undo-BenchKitTweak`, `New-BenchKitRestorePoint` |
 | recipes, run | `Get-BenchKitRecipe`, `Invoke-BenchKitRun` |
 | results, report, note, compare | `Get-BenchKitResult`, `Export-BenchKitReport`, `Set-BenchKitResultNote`, `Compare-BenchKitResult` |
+| apps, close-apps, restore-apps | `Get-BenchKitBackgroundApp`, `Stop-BenchKitBackgroundApp`, `Start-BenchKitBackgroundApp` |
 
 ## Parity, and where it stops
 
@@ -51,3 +53,5 @@ Before anything changes the PC the window asks, with the list: the tools to inst
 - `-Class` with a hand-made class object: the window always uses the detected class.
 - `-NoStatus` on the list commands, `New-BenchKitRestorePoint -Description`, `Export-BenchKitReport` on a result outside `results/`.
 - `Undo-BenchKitTweak -Scope`: the window undoes checked tweaks or everything.
+- `Get-BenchKitBackgroundApp -SampleSec` and `-NoSample`, `Start-BenchKitBackgroundApp -Id`: the window samples 5 s and restores everything.
+- `Invoke-BenchKitRun -CloseBackground` and `-AfterRun`: the window closes the apps checked on the Background tab and asks on the Run tab.
