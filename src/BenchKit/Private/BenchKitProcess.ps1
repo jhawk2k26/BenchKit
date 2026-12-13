@@ -40,9 +40,18 @@ function Invoke-BenchKitProcess {
     $null = $p.Handle  # Windows PowerShell 5.1 loses ExitCode unless the handle is opened early.
     $timedOut = $false
     $done = $false
+    $nextStatus = 30
     try {
         while (-not $p.WaitForExit(2000)) {
             Read-BenchKitSensor -Session $Sensor
+            # A heartbeat for the GUI log: tools run hidden, and a first Blender run spends
+            # minutes downloading with nothing on screen (seen for real 2026-12-13).
+            if ($watch.Elapsed.TotalSeconds -ge $nextStatus) {
+                $nextStatus += 30
+                $line = Get-BenchKitProcessStatusLine -Path @($Command.OutFile, $Command.ErrFile)
+                $label = ([IO.Path]::GetFileName([string]$Command.OutFile)) -replace '\.out\.txt$', ''
+                Write-Verbose ('  {0}: still running ({1:N0} s){2}' -f $label, $watch.Elapsed.TotalSeconds, $(if ($line) { ". $line" } else { '' }))
+            }
             if ($TimeoutSec -gt 0 -and $watch.Elapsed.TotalSeconds -ge $TimeoutSec) {
                 $timedOut = $true
                 break
@@ -59,6 +68,44 @@ function Invoke-BenchKitProcess {
     $code = $null
     if ($done) { $code = $p.ExitCode }
     [pscustomobject]@{ ExitCode = $code; TimedOut = $timedOut; DurationSec = [math]::Round($watch.Elapsed.TotalSeconds, 1) }
+}
+
+function Get-BenchKitProcessStatusLine {
+    <#
+    .SYNOPSIS
+    The last non-empty line a running tool wrote, from whichever of its log files changed
+    last (progress bars redraw with carriage returns, so the last segment wins). Reads
+    only the tail and shares the file with the writer. $null when there is nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][AllowEmptyString()][string[]]$Path = @())
+
+    $files = @($Path | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | ForEach-Object { Get-Item -LiteralPath $_ } |
+            Where-Object { $_.Length -gt 0 } | Sort-Object LastWriteTimeUtc -Descending)
+    foreach ($f in $files) {
+        try {
+            $stream = [IO.File]::Open($f.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
+            try {
+                $take = [int][math]::Min(4096, $stream.Length)
+                [void]$stream.Seek(-$take, [IO.SeekOrigin]::End)
+                $buffer = New-Object -TypeName byte[] -ArgumentList $take
+                $read = $stream.Read($buffer, 0, $take)
+                $text = [Text.Encoding]::UTF8.GetString($buffer, 0, $read)
+            }
+            finally { $stream.Dispose() }
+        }
+        catch { Write-Verbose "Could not read $($f.Name): $($_.Exception.Message)"; continue }
+        $text = $text -replace ([string][char]27 + '\[[0-9;?]*[A-Za-z]'), ''
+        $last = @($text -split "[`r`n]+" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '[A-Za-z0-9]' }) | Select-Object -Last 1
+        if ($last) {
+            # Drop a progress bar's drawing, keep its numbers ("[=====>   ] 74/76 97%" -> "74/76 97%").
+            $last = ($last -replace '\[[^\]]{8,}\]', '' -replace '[^\x20-\x7E]', '' -replace '\s{2,}', ' ').Trim()
+            if ($last.Length -gt 140) { $last = $last.Substring(0, 137) + '...' }
+            if ($last) { return $last }
+        }
+    }
+    $null
 }
 
 function Invoke-BenchKitKillTree {

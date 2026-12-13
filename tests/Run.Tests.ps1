@@ -273,6 +273,23 @@ Describe 'Sensors and status rules' {
         }
     }
 
+    It 'reports the last line a running tool wrote, from its newest log, without the progress bar drawing' {
+        InModuleScope BenchKit {
+            $out = Join-Path $TestDrive 'blender.out.txt'
+            $err = Join-Path $TestDrive 'blender.err.txt'
+            # Blender's first run (2026-12-13): download progress redrawn with carriage returns.
+            [IO.File]::WriteAllText($out, "Device auto-picked: OPTIX`r`nDownloading scene junkshop`r`n[=====>          ] 1000 / 352488041 0.00%`r[==============>  ] 344145447 / 352488041 97.63%")
+            Set-Content -LiteralPath $err -Value ''
+            Get-BenchKitProcessStatusLine -Path @($out, $err) | Should -Be '344145447 / 352488041 97.63%'
+            Start-Sleep -Milliseconds 50
+            Set-Content -LiteralPath $err -Value "Warming up monster`nBenchmarking junkshop"
+            (Get-Item -LiteralPath $err).LastWriteTimeUtc = (Get-Item -LiteralPath $out).LastWriteTimeUtc.AddSeconds(5)
+            Get-BenchKitProcessStatusLine -Path @($out, $err) | Should -Be 'Benchmarking junkshop'
+            Get-BenchKitProcessStatusLine -Path @((Join-Path $TestDrive 'missing.txt')) | Should -BeNullOrEmpty
+            Get-BenchKitProcessStatusLine -Path @() | Should -BeNullOrEmpty
+        }
+    }
+
     It 'picks GPU core, hot spot, memory, power, clock and load out of LHM sensors and keeps the peaks' {
         InModuleScope BenchKit {
             $mk = { param($t, $n, $v) [pscustomobject]@{ SensorType = $t; Name = $n; Value = $v } }
