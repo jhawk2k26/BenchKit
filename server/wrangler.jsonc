@@ -1,0 +1,33 @@
+{
+  // BenchKit share endpoint. Deploy steps: docs/share-server.md.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "benchkit-share",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Workers Logs off: nothing about requests is kept on our side.
+  "observability": { "enabled": false },
+  "vars": {
+    "MAX_BYTES": "65536",
+    "DAILY_CAP": "500"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "benchkit-share",
+      // Created 2026-12-13 on the owner's account (wrangler d1 create benchkit-share prints a new one).
+      "database_id": "05497918-6828-4733-bd3e-04d5cb72c90a",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "SUBMIT_LIMITER",
+      // Any integer unique in the Cloudflare account.
+      "namespace_id": "7701",
+      // Per IP (hashed), per Cloudflare location: 10 calls a minute.
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ]
+  // Secret, never in this file: npx wrangler secret put EXPORT_TOKEN
+}

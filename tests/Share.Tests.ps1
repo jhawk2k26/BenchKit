@@ -16,6 +16,12 @@ BeforeAll {
     $sandbox = Join-Path $TestDrive 'root'
     New-Item -ItemType Directory -Path (Join-Path $sandbox 'results') -Force | Out-Null
     Copy-Item -Path (Join-Path $repoRoot 'data') -Destination $sandbox -Recurse
+    # The shipped config points at the live Worker; these tests must never reach it, and
+    # several check what happens with no submit URL, so the sandbox starts with none.
+    $sandboxConfig = Join-Path $sandbox 'data/config.json'
+    $cfg = Get-Content -LiteralPath $sandboxConfig -Raw | ConvertFrom-Json
+    $cfg.share.submitUrl = ''
+    [IO.File]::WriteAllText($sandboxConfig, ($cfg | ConvertTo-Json -Depth 5))
     $savedUrl = $env:BENCHKIT_SHARE_URL
     $env:BENCHKIT_SHARE_URL = $null
     $url = 'https://submit.example.test/v1/results'
@@ -411,5 +417,12 @@ Describe 'GUI Share tab' {
             Invoke-BenchKitGuiShare -Action Offer -Path $P
             $panel.Visibility | Should -Be 'Collapsed'
         }
+    }
+}
+
+Describe 'Shipped share config' {
+    It 'points at the deployed Worker over https' {
+        $cfg = Get-Content -LiteralPath (Join-Path (Split-Path -Path $PSScriptRoot -Parent) 'data/config.json') -Raw | ConvertFrom-Json
+        $cfg.share.submitUrl | Should -Match '^https://[a-z0-9.-]+/v1/results$'
     }
 }

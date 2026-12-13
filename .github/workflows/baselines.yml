@@ -1,0 +1,53 @@
+name: Baselines and dataset page
+
+# On every merge that touches the dataset: rebuild baselines.json (median and IQR per
+# class, recipe and step, n >= 5) and the public table, and publish both to GitHub Pages.
+# Needs Settings > Pages > Source: GitHub Actions. See docs/share-server.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dataset/results/**'
+      - 'server/tools/build-baselines.mjs'
+      - 'server/src/validate.js'
+      - 'schema/share.schema.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build baselines.json and index.html
+        run: node server/tools/build-baselines.mjs --results dataset/results --out _site
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

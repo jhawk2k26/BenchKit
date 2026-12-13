@@ -7,10 +7,11 @@ param()
 BeforeDiscovery {
     $repoRoot = Split-Path -Path $PSScriptRoot -Parent
     $sourceFiles = Get-ChildItem -Path $repoRoot -Recurse -File -Include '*.ps1', '*.psm1', '*.psd1' |
-        Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } |
+        Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|\.wrangler)[\\/]' } |
         ForEach-Object { @{ Path = $_.FullName; Name = $_.FullName.Substring($repoRoot.Length + 1) } }
+    # package-lock.json has an empty "" key, which Windows PowerShell 5.1's ConvertFrom-Json refuses; npm owns that file.
     $jsonFiles = Get-ChildItem -Path $repoRoot -Recurse -File -Filter '*.json' |
-        Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } |
+        Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|\.wrangler)[\\/]' -and $_.Name -ne 'package-lock.json' } |
         ForEach-Object { @{ Path = $_.FullName; Name = $_.FullName.Substring($repoRoot.Length + 1) } }
 }
 

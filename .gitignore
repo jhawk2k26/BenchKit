@@ -4,6 +4,8 @@ Logs/
 
 # Run output (written by BenchKit at run time)
 results/
+# ...but the public dataset's results are committed
+!dataset/results/
 outbox/
 
 # Tweak undo store (what was there before BenchKit changed it)
@@ -13,7 +15,7 @@ state/
 *.iso
 
 # Downloaded third-party tools (fetched at run time, never committed)
-tools/
+/tools/
 
 # Test output
 testResults.xml

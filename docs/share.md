@@ -22,7 +22,9 @@ Aborted runs are never offered or sent.
 
 Windows PowerShell 5.1 gets TLS 1.2 added to its protocols for the call, and `-UseBasicParsing` (since the December 2025 update, KB5074596, 5.1 otherwise stops to ask before parsing a response).
 
-## Server contract (for Phase 7)
+## Server contract
+
+The server itself (Worker, D1, moderation pull request, baselines) is in [share-server.md](share-server.md).
 
 `POST <submitUrl>`, body = the JSON, `Content-Type: application/json; charset=utf-8`, `User-Agent: BenchKit/<version>`, no redirects followed.
 

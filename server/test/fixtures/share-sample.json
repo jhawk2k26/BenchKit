@@ -1,0 +1,107 @@
+{
+  "shareSchemaVersion": 1,
+  "submissionId": "d943e821129a64973a03552cf010c81b",
+  "benchkitVersion": "2.0.0",
+  "runDate": "2026-12-13",
+  "status": "Pass",
+  "recipe": {
+    "id": "quick",
+    "overridden": false
+  },
+  "class": {
+    "id": "intel-raptor-lake"
+  },
+  "hardware": {
+    "cpuName": "13th Gen Intel(R) Core(TM) i9-13900K",
+    "cpuVendor": "Intel",
+    "cores": 24.0,
+    "threads": 32.0,
+    "pCores": 8.0,
+    "eCores": 16.0,
+    "hybrid": true,
+    "x3d": "none",
+    "formFactor": "desktop",
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5080",
+        "vendor": "NVIDIA",
+        "generation": "Blackwell"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "idle",
+      "kind": "idle",
+      "tool": null,
+      "settings": {
+        "durationSec": 30.0
+      },
+      "status": "Pass",
+      "score": null,
+      "durationSec": 30.1,
+      "peakCpuTempC": 35.0,
+      "peakGpuTempC": 30.0
+    },
+    {
+      "id": "cb-multi",
+      "kind": "cinebench",
+      "tool": "cinebench",
+      "settings": {
+        "test": "multi",
+        "minDurationSec": 1.0
+      },
+      "status": "Pass",
+      "score": {
+        "value": 8486.84,
+        "unit": "pts",
+        "higherIsBetter": true
+      },
+      "durationSec": 162.4,
+      "peakCpuTempC": 77.0,
+      "peakGpuTempC": 44.0
+    },
+    {
+      "id": "ycruncher",
+      "kind": "ycruncher",
+      "tool": "ycruncher",
+      "settings": {
+        "digits": "1b"
+      },
+      "status": "Pass",
+      "score": {
+        "value": 17.7,
+        "unit": "s",
+        "higherIsBetter": false
+      },
+      "durationSec": 40.0,
+      "peakCpuTempC": 79.0,
+      "peakGpuTempC": 40.0
+    }
+  ],
+  "sensors": {
+    "source": "LibreHardwareMonitor",
+    "peakCpuTempC": 79.0,
+    "peakGpuTempC": 44.0,
+    "minPerfLimitPct": 100.0,
+    "gpu": null
+  },
+  "whea": {
+    "readable": true,
+    "count": 0
+  },
+  "tweaks": [
+    "no-sleep-during-run"
+  ],
+  "background": {
+    "closedCount": 1,
+    "loadBefore": {
+      "cpuPct": 3.2,
+      "ramMB": 4100.0
+    },
+    "loadAfter": {
+      "cpuPct": 1.1,
+      "ramMB": 3000.0
+    }
+  }
+}

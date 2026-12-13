@@ -1,0 +1,61 @@
+name: Share moderation pull
+
+# Once a day: pull pending shared results from the share Worker and open one pull
+# request with them. Merging it is the moderation step (PLAN.md, Sharing loop).
+# Needs repository variable BENCHKIT_SHARE_BASE_URL and secret BENCHKIT_EXPORT_TOKEN,
+# and Settings > Actions > General > "Allow GitHub Actions to create and approve pull
+# requests". Until those exist the job does nothing. See docs/share-server.md.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: share-pull
+  cancel-in-progress: false
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    env:
+      BENCHKIT_SHARE_BASE_URL: ${{ vars.BENCHKIT_SHARE_BASE_URL }}
+      BENCHKIT_EXPORT_TOKEN: ${{ secrets.BENCHKIT_EXPORT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Pull pending results
+        id: pull
+        run: node server/tools/pull-pending.mjs --results dataset/results --ids "$RUNNER_TEMP/share-ids.json" --body "$RUNNER_TEMP/share-pr-body.md"
+
+      - name: Open the pull request
+        id: pr
+        if: steps.pull.outputs.written != '' && steps.pull.outputs.written != '0'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: share/${{ steps.pull.outputs.day }}-${{ github.run_number }}
+          base: main
+          add-paths: dataset/results
+          commit-message: 'Shared results ${{ steps.pull.outputs.day }}'
+          title: 'Shared results ${{ steps.pull.outputs.day }}'
+          body-path: ${{ runner.temp }}/share-pr-body.md
+          labels: shared-results
+          delete-branch: true
+
+      # Only once the results are safe in a pull request (or there were none worth one):
+      # tells the Worker they are exported, which drops their JSON from D1.
+      - name: Mark them exported on the server
+        if: >-
+          steps.pull.outputs.pulled != '' && steps.pull.outputs.pulled != '0' &&
+          (steps.pull.outputs.written == '0' || steps.pr.outputs.pull-request-number != '')
+        run: node server/tools/ack.mjs --ids "$RUNNER_TEMP/share-ids.json"

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "share": {
-    "submitUrl": "",
-    "note": "Empty until the Phase 7 Worker is deployed. BENCHKIT_SHARE_URL (environment) or -Endpoint overrides it, for a local mock. Only https, or http to localhost / 127.0.0.1.",
+    "submitUrl": "https://benchkit-share.jhawk2k26.workers.dev/v1/results",
+    "note": "The deployed share Worker (docs/share-server.md). BENCHKIT_SHARE_URL (environment) or -Endpoint overrides it for testing, e.g. a local mock. Only https, or http to localhost / 127.0.0.1.",
     "maxBytes": 65536,
     "timeoutSec": 20,
     "outboxMaxAgeDays": 30
