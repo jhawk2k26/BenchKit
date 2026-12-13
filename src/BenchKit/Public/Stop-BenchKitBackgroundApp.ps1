@@ -32,19 +32,14 @@ function Stop-BenchKitBackgroundApp {
         [switch]$Kill,
 
         # With -Kill: do not ask again (the GUI has already warned).
-        [switch]$Force,
-
-        [object]$Class
+        [switch]$Force
     )
 
     begin { $ids = New-Object -TypeName System.Collections.Generic.List[string] }
     process { foreach ($i in $Id) { $ids.Add($i) } }
     end {
         $cfg = Get-BenchKitBackgroundConfig
-        if (-not $Class) {
-            try { $Class = Get-BenchKitClass } catch { Write-Verbose "No hardware class: $($_.Exception.Message)" }
-        }
-        $scan = Measure-BenchKitBackground -Class $Class -NoSample -AllOther
+        $scan = Measure-BenchKitBackground -NoSample -AllOther
         $row = { param($i, $n, $s, $m) [pscustomobject][ordered]@{ Id = $i; Name = $n; Status = $s; Message = $m } }
         $targets = @()
         foreach ($i in @($ids | Select-Object -Unique)) {

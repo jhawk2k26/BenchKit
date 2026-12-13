@@ -13,7 +13,7 @@ function Get-BenchKitBackgroundApp {
     Five seconds is a snapshot, so the impact is a guide, not a verdict.
 
     Never listed: Windows, security software, driver and audio helpers, BenchKit and its
-    tools, LibreHardwareMonitor, and Xbox Game Bar on dual-CCD X3D CPUs. Windows' own work
+    tools, LibreHardwareMonitor, and Xbox Game Bar (on any CPU). Windows' own work
     (Update, Search indexer, a Defender scan) shows up as a warning and is never stopped.
     The tray list is undocumented and keeps apps that once had an icon: expect misses.
 
@@ -38,9 +38,6 @@ function Get-BenchKitBackgroundApp {
         [Parameter(ParameterSetName = 'Scan')]
         [switch]$NoSample,
 
-        [Parameter(ParameterSetName = 'Scan')]
-        [object]$Class,
-
         [Parameter(Mandatory, ParameterSetName = 'Closed')]
         [switch]$Closed
     )
@@ -58,11 +55,8 @@ function Get-BenchKitBackgroundApp {
         return
     }
 
-    if (-not $Class) {
-        try { $Class = Get-BenchKitClass } catch { Write-Verbose "No hardware class: $($_.Exception.Message)" }
-    }
     $sample = if ($PSBoundParameters.ContainsKey('SampleSec')) { $SampleSec } else { -1 }
-    $scan = Measure-BenchKitBackground -Class $Class -SampleSec $sample -NoSample:$NoSample
+    $scan = Measure-BenchKitBackground -SampleSec $sample -NoSample:$NoSample
     foreach ($w in $scan.Busy) { Write-Warning $w }
     if (-not $NoSample -and -not $scan.GpuAvailable) { Write-Verbose 'Per-process GPU use is not readable on this PC (GPU Engine counter missing or localized): GpuPct is blank.' }
     Write-Verbose ('User session load: {0}% CPU, {1} MB RAM.' -f $scan.Session.cpuPct, $scan.Session.ramMB)

@@ -16,6 +16,7 @@
   },
   "neverTouch": {
     "names": [
+      "GameBar.exe", "GameBarFTServer.exe", "GameBarPresenceWriter.exe", "XboxGameBarWidgets.exe",
       "explorer.exe", "dwm.exe", "csrss.exe", "winlogon.exe", "fontdrvhost.exe", "sihost.exe", "ctfmon.exe", "conhost.exe", "OpenConsole.exe",
       "LibreHardwareMonitor.exe", "HWiNFO64.exe", "HWiNFO32.exe", "OCCT.exe", "MSIAfterburner.exe", "RTSS.exe", "RTSSHooksLoader64.exe", "EncoderServer.exe",
       "cpuz.exe", "cpuz_x64.exe", "GPU-Z.exe", "CrystalDiskMark.exe", "DiskMark64.exe", "DiskInfo64.exe", "FurMark.exe", "furmark_gui.exe", "3DMark.exe",
@@ -27,9 +28,7 @@
       "NVDisplay.Container.exe", "nvcontainer.exe", "igfxEM.exe", "igfxHK.exe", "igfxTray.exe", "atieclxx.exe", "AMDRSServ.exe", "amdfendrsr.exe",
       "pwsh.exe", "powershell.exe", "WindowsTerminal.exe"
     ],
-    "pathPatterns": ["\\\\Windows Defender\\\\", "\\\\Windows Security\\\\", "\\\\DriverStore\\\\"],
-    "x3dDualNames": ["GameBar.exe", "GameBarFTServer.exe", "GameBarPresenceWriter.exe", "XboxGameBarWidgets.exe"],
-    "x3dDualPathPatterns": ["\\\\Microsoft\\.XboxGamingOverlay_"]
+    "pathPatterns": ["\\\\Microsoft\\.XboxGamingOverlay_", "\\\\Windows Defender\\\\", "\\\\Windows Security\\\\", "\\\\DriverStore\\\\"]
   },
   "windowsBusy": {
     "cpuPct": 2,

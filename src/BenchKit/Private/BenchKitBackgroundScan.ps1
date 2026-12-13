@@ -29,15 +29,15 @@ function Test-BenchKitProtectedProcess {
     <#
     .SYNOPSIS
     True for anything BenchKit must never list or close: Windows, security software,
-    drivers and audio helpers, BenchKit and its tools, Game Bar on dual-CCD X3D (rule 7).
+    drivers and audio helpers, BenchKit and its tools, and Xbox Game Bar on every CPU
+    (rule 7 needs it on dual-CCD X3D; it is not worth closing anywhere).
     #>
     [CmdletBinding()]
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][object]$Process,
         [Parameter(Mandatory)][object]$Config,
-        [string[]]$SecurityPath = @(),
-        [switch]$DualX3D
+        [string[]]$SecurityPath = @()
     )
 
     $path = [string]$Process.Path
@@ -45,7 +45,6 @@ function Test-BenchKitProtectedProcess {
     $never = $Config.neverTouch
     $names = @($never.names)
     $patterns = @($never.pathPatterns)
-    if ($DualX3D) { $names += @($never.x3dDualNames); $patterns += @($never.x3dDualPathPatterns) }
     if ($names | Where-Object { $_ -eq $Process.Name }) { return $true }
     foreach ($p in $patterns) { if ($path -match $p) { return $true } }
     $under = { param($dir) $dir -and $path.StartsWith($dir.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) }
@@ -63,7 +62,6 @@ function Measure-BenchKitBackground {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [object]$Class,
         [int]$SampleSec = -1,
         [switch]$NoSample,
         [switch]$AllOther
@@ -114,11 +112,10 @@ function Measure-BenchKitBackground {
                 ForEach-Object { 'Windows is busy: {0} ({1}, {2:N1}% CPU). BenchKit never stops this; wait for it or expect lower scores.' -f $cfg.windowsBusy.names.($_.P.Name), $_.P.Name, $_.Cpu } | Select-Object -Unique)
     }
 
-    $dual = [bool]($Class -and (Get-BenchKitValue (Get-BenchKitValue $Class 'Hardware' $null) 'X3D' '') -eq 'dual')
     $security = @(Get-BenchKitSecurityPath)
     # Whatever app hosts BenchKit (a terminal, an editor) is off limits as a whole, all its processes.
     $hostPaths = @($mine.Keys | ForEach-Object { $byId[$_].Path } | Where-Object { $_ })
-    $candidates = @($inSession | Where-Object { -not $mine.ContainsKey($_.P.ProcessId) -and $hostPaths -notcontains $_.P.Path -and -not (Test-BenchKitProtectedProcess -Process $_.P -Config $cfg -SecurityPath $security -DualX3D:$dual) })
+    $candidates = @($inSession | Where-Object { -not $mine.ContainsKey($_.P.ProcessId) -and $hostPaths -notcontains $_.P.Path -and -not (Test-BenchKitProtectedProcess -Process $_.P -Config $cfg -SecurityPath $security) })
     $tray = @(Get-BenchKitTrayPath)
     $startup = @(Get-BenchKitStartupCommand)
     $selfRestart = @($cfg.selfRestarting)

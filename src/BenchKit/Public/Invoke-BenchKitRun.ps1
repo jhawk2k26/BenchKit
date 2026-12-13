@@ -73,8 +73,8 @@ function Invoke-BenchKitRun {
         }
         if (-not $NoTweaks) { Get-BenchKitTweak -Class $Class -Scope Run | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Name = $_.Name; Status = 'WhatIf'; Message = "Tweak for the run: $($_.Current) -> $($_.Target)" } } }
         if ($CloseBackground -or $BackgroundId) {
-            $ids = if ($BackgroundId) { $BackgroundId } else { @(Get-BenchKitBackgroundApp -Class $Class | Where-Object { $_.Suggested } | ForEach-Object { $_.Id }) }
-            if ($ids) { Stop-BenchKitBackgroundApp -Id $ids -Class $Class -WhatIf }
+            $ids = if ($BackgroundId) { $BackgroundId } else { @(Get-BenchKitBackgroundApp | Where-Object { $_.Suggested } | ForEach-Object { $_.Id }) }
+            if ($ids) { Stop-BenchKitBackgroundApp -Id $ids -WhatIf }
         }
         return
     }
@@ -82,7 +82,7 @@ function Invoke-BenchKitRun {
     foreach ($line in @(Resolve-BenchKitInterruptedRun)) { Write-Warning $line }
     foreach ($m in $missing) { Write-Warning "$m is not installed; its steps will be skipped. Install-BenchKitTool -Id $m" }
     $background = $null
-    if ($CloseBackground -or $BackgroundId) { $background = Close-BenchKitRunBackground -Class $Class -Id $BackgroundId }
+    if ($CloseBackground -or $BackgroundId) { $background = Close-BenchKitRunBackground -Id $BackgroundId }
     elseif (@(Read-BenchKitBackgroundStore)) { $background = Get-BenchKitBackgroundBlock }
 
     $started = Get-Date

@@ -18,9 +18,6 @@ BeforeAll {
     $oneDrive = 'C:\Users\u\AppData\Local\Microsoft\OneDrive\OneDrive.exe'
     $steam = 'C:\Program Files (x86)\Steam\steam.exe'
     $gameBar = 'C:\Program Files\WindowsApps\Microsoft.XboxGamingOverlay_7.1_x64__8wekyb3d8bbwe\GameBar.exe'
-    $hw = { param($x3d) [pscustomobject]@{ Id = 'c'; Name = 'c'; Hardware = [pscustomobject]@{ X3D = $x3d } } }
-    $plainClass = & $hw 'none'
-    $dualClass = & $hw 'dual'
 
     # CPU % = CPU time used / (5 s x logical processors).
     $n = [Environment]::ProcessorCount
@@ -45,6 +42,7 @@ BeforeAll {
             @{ P = (Get-FakeProcess -Id 112 -Path 'C:\Program Files\AV\avthing.exe' -RamMB 500); C = 4 },
             @{ P = (Get-FakeProcess -Id 113 -Path 'C:\Program Files\Realtek\Audio\RtkAudUService64.exe'); C = 2 },
             @{ P = (Get-FakeProcess -Id 114 -Path $gameBar -RamMB 120); C = 2 },
+            @{ P = (Get-FakeProcess -Id 119 -Path 'C:\Apps\Render\render.exe' -RamMB 120); C = 2 },
             @{ P = (Get-FakeProcess -Id 115 -Path 'C:\Tools\idle.exe' -RamMB 20) },
             @{ P = (Get-FakeProcess -Id 116 -Path (Join-Path $sandbox 'tools\cinebench\Cinebench.exe') -RamMB 900); C = 50 },
             @{ P = (Get-FakeProcess -Id 117 -Path 'C:\Program Files\Vendor\svcagent.exe' -RamMB 600); C = 3 },
@@ -88,8 +86,8 @@ Describe 'Background apps' {
 
     Context 'scan' {
         It 'lists Tray, Startup and loaded Other apps with their load, and nothing protected' {
-            $apps = @(Get-BenchKitBackgroundApp -Class $plainClass -WarningAction SilentlyContinue)
-            $apps.Id | Should -Be @('onedrive', 'steam', 'gamebar')
+            $apps = @(Get-BenchKitBackgroundApp -WarningAction SilentlyContinue)
+            $apps.Id | Should -Be @('onedrive', 'steam', 'render')
             $od = $apps | Where-Object Id -eq 'onedrive'
             $od.Source | Should -Be 'Tray, Startup'
             $od.Impact | Should -Be 'High'
@@ -104,28 +102,28 @@ Describe 'Background apps' {
             $st.DiskMBps | Should -Be 4
             $st.GpuPct | Should -Be 12
             $st.Impact | Should -Be 'High'
-            ($apps | Where-Object Id -eq 'gamebar').Source | Should -Be 'Other'
-            ($apps | Where-Object Id -eq 'gamebar').Impact | Should -Be 'Medium'
+            ($apps | Where-Object Id -eq 'render').Source | Should -Be 'Other'
+            ($apps | Where-Object Id -eq 'render').Impact | Should -Be 'Medium'
         }
 
         It 'never lists Windows, security software, drivers, BenchKit tools, LibreHardwareMonitor, services or what hosts BenchKit' {
-            $ids = @(Get-BenchKitBackgroundApp -Class $plainClass -WarningAction SilentlyContinue).Id
+            $ids = @(Get-BenchKitBackgroundApp -WarningAction SilentlyContinue).Id
             foreach ($never in 'explorer', 'msmpeng', 'avthing', 'rtkaudservice64', 'rtkaudueservice64', 'cinebench', 'librehardwaremonitor', 'svcagent', 'pwsh', 'term', 'idle', 'uninstalled') { $ids | Should -Not -Contain $never }
         }
 
-        It 'protects Xbox Game Bar on dual-CCD X3D CPUs (rule 7)' {
-            @(Get-BenchKitBackgroundApp -Class $dualClass -WarningAction SilentlyContinue).Id | Should -Not -Contain 'gamebar'
+        It 'protects Xbox Game Bar on every CPU (rule 7 asks for it on dual-CCD X3D)' {
+            @(Get-BenchKitBackgroundApp -WarningAction SilentlyContinue).Id | Should -Not -Contain 'gamebar'
         }
 
         It 'warns, read-only, when Windows itself is busy' {
-            $null = Get-BenchKitBackgroundApp -Class $plainClass -WarningVariable w -WarningAction SilentlyContinue
+            $null = Get-BenchKitBackgroundApp -WarningVariable w -WarningAction SilentlyContinue
             ($w -join "`n") | Should -Match 'Windows is busy: Microsoft Defender is scanning'
         }
 
         It 'leaves GPU blank when the counter is missing, and -NoSample skips the load' {
             Mock Get-BenchKitGpuLoad -ModuleName BenchKit { @{ Available = $false; ByPid = @{} } }
-            (Get-BenchKitBackgroundApp -Class $plainClass -Id onedrive -WarningAction SilentlyContinue).GpuPct | Should -BeNullOrEmpty
-            $quick = @(Get-BenchKitBackgroundApp -Class $plainClass -NoSample)
+            (Get-BenchKitBackgroundApp -Id onedrive -WarningAction SilentlyContinue).GpuPct | Should -BeNullOrEmpty
+            $quick = @(Get-BenchKitBackgroundApp -NoSample)
             $quick.Id | Should -Be @('onedrive', 'steam')
             $quick.Impact | Should -Be @('Unknown', 'Unknown')
             Should -Invoke Get-BenchKitGpuLoad -ModuleName BenchKit -Times 1 -Exactly
@@ -134,7 +132,7 @@ Describe 'Background apps' {
 
     Context 'close' {
         It '-WhatIf closes nothing and saves nothing' {
-            $r = @(Stop-BenchKitBackgroundApp -Id onedrive -Class $plainClass -WhatIf)
+            $r = @(Stop-BenchKitBackgroundApp -Id onedrive -WhatIf)
             $r.Status | Should -Be 'WhatIf'
             $r.Message | Should -Match '/shutdown'
             Should -Invoke Start-BenchKitUserProcess -ModuleName BenchKit -Times 0
@@ -147,7 +145,7 @@ Describe 'Background apps' {
                 $saved = Get-Content -LiteralPath (Join-Path (Get-PSDrive TestDrive).Root 'root/state/background.json') -Raw | ConvertFrom-Json
                 if ($saved.apps[0].commandLine -notmatch '/background') { throw 'not saved before closing' }
             }
-            $r = Stop-BenchKitBackgroundApp -Id onedrive -Class $plainClass -Confirm:$false
+            $r = Stop-BenchKitBackgroundApp -Id onedrive -Confirm:$false
             $r.Status | Should -Be 'Closed'
             Should -Invoke Start-BenchKitUserProcess -ModuleName BenchKit -Times 1 -Exactly -ParameterFilter { $FilePath -eq $oneDrive -and $Arguments -eq '/shutdown' }
             Should -Invoke Send-BenchKitCloseMessage -ModuleName BenchKit -Times 0
@@ -159,7 +157,7 @@ Describe 'Background apps' {
 
         It 'asks the windows to close when there is no exit command, and keeps no entry for an app that stays open' {
             Mock Wait-BenchKitProcessExit -ModuleName BenchKit { $ProcessId }
-            $r = Stop-BenchKitBackgroundApp -Id steam -Class $plainClass -Confirm:$false
+            $r = Stop-BenchKitBackgroundApp -Id steam -Confirm:$false
             $r.Status | Should -Be 'StillRunning'
             $r.Message | Should -Match 'Kill'
             Should -Invoke Send-BenchKitCloseMessage -ModuleName BenchKit -Times 1 -Exactly -ParameterFilter { @($ProcessId).Count -eq 2 }
@@ -167,15 +165,15 @@ Describe 'Background apps' {
         }
 
         It 'refuses anything protected or not running' {
-            $r = @(Stop-BenchKitBackgroundApp -Id explorer, avthing, cinebench, nope -Class $plainClass -Confirm:$false)
+            $r = @(Stop-BenchKitBackgroundApp -Id explorer, avthing, cinebench, nope -Confirm:$false)
             @($r | Where-Object Status -ne 'NotListed') | Should -BeNullOrEmpty
             Should -Invoke Send-BenchKitCloseMessage -ModuleName BenchKit -Times 0
             Should -Invoke Invoke-BenchKitKillTree -ModuleName BenchKit -Times 0
-            @(Stop-BenchKitBackgroundApp -Id gamebar -Class $dualClass -Confirm:$false).Status | Should -Be 'NotListed'
+            @(Stop-BenchKitBackgroundApp -Id gamebar -Confirm:$false).Status | Should -Be 'NotListed'
         }
 
         It 'kills only on -Kill, and -Force skips the second question' {
-            $r = Stop-BenchKitBackgroundApp -Id steam -Kill -Force -Class $plainClass -Confirm:$false
+            $r = Stop-BenchKitBackgroundApp -Id steam -Kill -Force -Confirm:$false
             $r.Status | Should -Be 'Killed'
             Should -Invoke Invoke-BenchKitKillTree -ModuleName BenchKit -Times 2 -Exactly
             Should -Invoke Send-BenchKitCloseMessage -ModuleName BenchKit -Times 0
@@ -183,7 +181,7 @@ Describe 'Background apps' {
         }
 
         It 'takes apps from the pipeline' {
-            $r = @(Get-BenchKitBackgroundApp -Class $plainClass -WarningAction SilentlyContinue | Where-Object Source -match 'Tray' | Stop-BenchKitBackgroundApp -Class $plainClass -Confirm:$false)
+            $r = @(Get-BenchKitBackgroundApp -WarningAction SilentlyContinue | Where-Object Source -match 'Tray' | Stop-BenchKitBackgroundApp -Confirm:$false)
             $r.Id | Should -Be @('onedrive')
         }
     }
@@ -266,7 +264,7 @@ Describe 'Background apps' {
                 Mock Stop-BenchKitBackgroundApp { [pscustomobject]@{ Id = 'onedrive'; Name = 'Microsoft OneDrive'; Status = 'Closed'; Message = '' } }
                 Mock Read-BenchKitBackgroundStore { [pscustomobject]@{ name = 'Microsoft OneDrive'; path = 'C:\Users\u\OneDrive.exe' } }
                 Mock Start-Sleep { }
-                $b = Close-BenchKitRunBackground -Class $null
+                $b = Close-BenchKitRunBackground
                 Should -Invoke Stop-BenchKitBackgroundApp -Times 1 -Exactly -ParameterFilter { $Id -contains 'onedrive' }
                 $b.closed | Should -Be @('Microsoft OneDrive')
                 $b.stillClosed | Should -Be @('Microsoft OneDrive')

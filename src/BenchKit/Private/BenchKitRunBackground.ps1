@@ -11,27 +11,26 @@ function Close-BenchKitRunBackground {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [object]$Class,
         [string[]]$Id
     )
 
     $cfg = Get-BenchKitBackgroundConfig
-    $before = Measure-BenchKitBackground -Class $Class
+    $before = Measure-BenchKitBackground
     foreach ($w in $before.Busy) { Write-Warning $w }
     if (-not $Id) { $Id = @($before.Apps | Where-Object { $_.Suggested } | ForEach-Object { $_.Id }) }
     $rows = @()
-    if ($Id) { $rows = @(Stop-BenchKitBackgroundApp -Id $Id -Class $Class -Confirm:$false) }
+    if ($Id) { $rows = @(Stop-BenchKitBackgroundApp -Id $Id -Confirm:$false) }
     foreach ($r in $rows) { Write-Verbose ('Background app {0}: {1}. {2}' -f $r.Name, $r.Status, $r.Message) }
     $closed = @($rows | Where-Object { $_.Status -in 'Closed', 'Killed' })
 
     $cameBack = @()
     if ($closed) {
         Start-Sleep -Seconds ([int]$cfg.comeBackWaitSec)
-        $again = Measure-BenchKitBackground -Class $Class -NoSample -AllOther
+        $again = Measure-BenchKitBackground -NoSample -AllOther
         $cameBack = @($again.Apps | Where-Object { $closed.Id -contains $_.Id } | ForEach-Object { $_.Name })
         foreach ($n in $cameBack) { Write-Warning "$n came back by itself (an updater, a watchdog or its own service started it). BenchKit leaves it running; expect it in the scores." }
     }
-    $after = if ($closed) { (Measure-BenchKitBackground -Class $Class).Session } else { $before.Session }
+    $after = if ($closed) { (Measure-BenchKitBackground).Session } else { $before.Session }
     Get-BenchKitBackgroundBlock -Closed @($closed | ForEach-Object { $_.Name }) -NotClosed @($rows | Where-Object { $_.Status -notin 'Closed', 'Killed' } | ForEach-Object { $_.Name }) -CameBack $cameBack -Before $before.Session -After $after
 }
 

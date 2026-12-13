@@ -11,12 +11,12 @@ function Get-BenchKitGuiBackgroundScript {
     switch ($Name) {
         'Scan' {
             @'
-param($Class)
-Get-BenchKitBackgroundApp -Class $Class | ForEach-Object { [pscustomobject]@{ Kind = 'App'; Value = $_ } }
+param()
+Get-BenchKitBackgroundApp | ForEach-Object { [pscustomobject]@{ Kind = 'App'; Value = $_ } }
 Get-BenchKitBackgroundApp -Closed | ForEach-Object { [pscustomobject]@{ Kind = 'Closed'; Value = $_ } }
 '@
         }
-        'Stop' { 'param($Class, [string[]]$Id, [bool]$Kill, [bool]$Preview) Stop-BenchKitBackgroundApp -Id $Id -Class $Class -Kill:$Kill -Force:$Kill -WhatIf:$Preview -Confirm:$false' }
+        'Stop' { 'param([string[]]$Id, [bool]$Kill, [bool]$Preview) Stop-BenchKitBackgroundApp -Id $Id -Kill:$Kill -Force:$Kill -WhatIf:$Preview -Confirm:$false' }
         'Start' { 'param([string[]]$Id, [bool]$Preview) if ($Id) { Start-BenchKitBackgroundApp -Id $Id -WhatIf:$Preview -Confirm:$false } else { Start-BenchKitBackgroundApp -WhatIf:$Preview -Confirm:$false }' }
     }
 }
@@ -69,7 +69,7 @@ function Invoke-BenchKitGuiBackground {
     $gui = $script:BenchKitGui
     switch ($Action) {
         'Scan' {
-            [void](Invoke-BenchKitGuiJob -Name 'Scan background apps (about 5 s)' -Script (Get-BenchKitGuiBackgroundScript -Name Scan) -Arguments @{ Class = $gui.Class } -OnDone {
+            [void](Invoke-BenchKitGuiJob -Name 'Scan background apps (about 5 s)' -Script (Get-BenchKitGuiBackgroundScript -Name Scan) -OnDone {
                     $Results = $args[0]; $Failure = $args[2]
                     if ($Failure) { return }
                     Import-BenchKitGuiBackground -Kind Apps -Item @($Results | Where-Object { $_.Kind -eq 'App' } | ForEach-Object { $_.Value })
@@ -101,7 +101,7 @@ function Invoke-BenchKitGuiBackground {
                 else { "Close these apps politely?`n`n$names`n`nSave your work in them first. Restore brings them back; nothing is disabled." }
                 if (-not (Show-BenchKitGuiConfirm -Message $question -Title $(if ($kill) { 'Kill background apps' } else { 'Close background apps' }))) { return }
             }
-            $arguments = @{ Class = $gui.Class; Id = $ids; Kill = $kill; Preview = $preview }
+            $arguments = @{ Id = $ids; Kill = $kill; Preview = $preview }
             $name = if ($preview) { 'Preview close' } elseif ($kill) { 'Kill background apps' } else { 'Close background apps' }
             [void](Invoke-BenchKitGuiJob -Name $name -Script (Get-BenchKitGuiBackgroundScript -Name Stop) -Arguments $arguments -OnDone {
                     param($Results, $Context)

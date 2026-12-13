@@ -23,7 +23,7 @@ Only processes in your own Windows session, owned by you, that are not part of W
 
 Load is sampled for about 5 s: CPU % of all logical processors, RAM (working set), I/O rate (read plus write, all I/O the process does), and GPU % from the `GPU Engine` counter (the busiest engine type). Impact is High or Medium when any value reaches that threshold, else Low. Thresholds live in `data/background.json`. High and Medium are pre-checked; `-CloseBackground` closes those.
 
-**Never listed, never closed**: anything under the Windows folder (DriverStore included), security software (Security Center's list plus known names), driver and audio helpers, BenchKit's own folder and tools, LibreHardwareMonitor, HWiNFO, OCCT, Afterburner and the other tools in `tools.json`, PowerShell and the app hosting BenchKit, and on dual-CCD X3D CPUs Xbox Game Bar (PLAN rule 7). `Stop-BenchKitBackgroundApp` rescans and refuses any id that is not on that list.
+**Never listed, never closed**: anything under the Windows folder (DriverStore included), security software (Security Center's list plus known names), driver and audio helpers, BenchKit's own folder and tools, LibreHardwareMonitor, HWiNFO, OCCT, Afterburner and the other tools in `tools.json`, PowerShell and the app hosting BenchKit, and Xbox Game Bar on every CPU (PLAN rule 7 needs it on dual-CCD X3D; closing it elsewhere buys nothing). `Stop-BenchKitBackgroundApp` rescans and refuses any id that is not on that list.
 
 Windows' own work (Update installing, the Search indexer, a Defender scan) shows up as a "Windows is busy" warning. It is never stopped.
 
