@@ -126,15 +126,36 @@ function Get-BenchKitStepCommand {
         }
         default { throw "Step '$id' has kind '$($Step.kind)', which has no command." }
     }
+    $outFile = Join-Path -Path $LogDir -ChildPath "$id.out.txt"
+    $exitFile = $null
+    $visible = $false
+    if ($Step.kind -like 'ycruncher-*' -or $Step.kind -eq 'blender') {
+        # In a window of its own that the person can watch: conhost runs
+        # Helpers\Invoke-ConsoleCapture.ps1, which runs the command and saves its console text.
+        # Blender's CLI has no window of its own, so its download and render progress shows
+        # here (John never saw it run hidden, 2026-12-13).
+        $helper = Join-Path -Path (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers') -ChildPath 'Invoke-ConsoleCapture.ps1'
+        $root = if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\Windows' }
+        $exitFile = Join-Path -Path $LogDir -ChildPath "$id.exit.txt"
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($arguments))
+        $arguments = '{0} -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {1} -Exe {2} -ArgumentsBase64 {3} -OutFile {4} -ExitFile {5} -Title "BenchKit: {6}"' -f
+            ('{0}\System32\WindowsPowerShell\v1.0\powershell.exe' -f $root), (ConvertTo-BenchKitArgument -Value $helper), (ConvertTo-BenchKitArgument -Value $file), $encoded,
+            (ConvertTo-BenchKitArgument -Value $outFile), (ConvertTo-BenchKitArgument -Value $exitFile), ((Get-BenchKitValue -Object $Step -Name 'name' -Default $id) -replace '"', "'")
+        $file = '{0}\System32\conhost.exe' -f $root
+        $visible = $true
+    }
     [pscustomobject]@{
         FilePath         = $file
         Arguments        = $arguments
         WorkingDirectory = Split-Path -Path $ExePath -Parent
-        OutFile          = Join-Path -Path $LogDir -ChildPath "$id.out.txt"
+        OutFile          = $outFile
         ErrFile          = Join-Path -Path $LogDir -ChildPath "$id.err.txt"
         OutputDir        = $outputDir
         # Start in a hidden console of its own, without redirection (the helper writes OutFile).
         OwnConsole       = $ownConsole
+        # Start in a visible window of its own; the helper writes OutFile and the exit code to ExitFile.
+        VisibleConsole   = $visible
+        ExitFile         = $exitFile
     }
 }
 

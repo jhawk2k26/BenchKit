@@ -130,6 +130,23 @@ function Add-BenchKitSensorSample {
     $gpuReading = Get-BenchKitValue $Sample 'Gpu' $null
     if ($gpuReading -and $Session.PSObject.Properties['Gpu']) { Add-BenchKitGpuReading -Peak $Session.Gpu -Reading $gpuReading }
     if ($null -ne $Sample.PerfLimitPct -and ($null -eq $Session.MinPerfLimitPct -or $Sample.PerfLimitPct -lt $Session.MinPerfLimitPct)) { $Session.MinPerfLimitPct = [double]$Sample.PerfLimitPct }
+    # Peaks of the current step, once Enter-BenchKitSensorStep has marked one.
+    if ($Session.PSObject.Properties['StepPeakCpuTempC']) {
+        if ($null -ne $Sample.CpuTempC -and ($null -eq $Session.StepPeakCpuTempC -or $Sample.CpuTempC -gt $Session.StepPeakCpuTempC)) { $Session.StepPeakCpuTempC = [math]::Round([double]$Sample.CpuTempC, 1) }
+        if ($null -ne $Sample.GpuTempC -and ($null -eq $Session.StepPeakGpuTempC -or $Sample.GpuTempC -gt $Session.StepPeakGpuTempC)) { $Session.StepPeakGpuTempC = [math]::Round([double]$Sample.GpuTempC, 1) }
+    }
+}
+
+function Enter-BenchKitSensorStep {
+    # A step starts: its own peaks begin empty (the run-wide peaks carry on).
+    [CmdletBinding()]
+    param([AllowNull()][object]$Session)
+
+    if (-not $Session) { return }
+    foreach ($name in 'StepPeakCpuTempC', 'StepPeakGpuTempC') {
+        if ($Session.PSObject.Properties[$name]) { $Session.$name = $null }
+        else { $Session | Add-Member -NotePropertyName $name -NotePropertyValue $null }
+    }
 }
 
 function Read-BenchKitSensor {

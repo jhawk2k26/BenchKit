@@ -41,10 +41,15 @@ function ConvertTo-BenchKitHtml {
     & $add '</table>'
 
     & $add '<h2>Steps</h2><table>'
-    & $add (& $row @('Step', 'Status', 'Score', 'Time (s)', 'Notes') 'th')
+    & $add (& $row @('Step', 'Status', 'Score', 'Time (s)', 'Peak CPU (C)', 'Peak GPU (C)', 'Notes') 'th')
     foreach ($s in @($Result.steps)) {
         $score = if ($s.score) { '{0} {1}{2}' -f $s.score.value, $s.score.unit, $(if ($s.score.higherIsBetter) { ' (higher is better)' } else { ' (lower is better)' }) } else { $null }
-        & $add ("<tr><td>$(& $e $s.name)</td><td><span class=`"badge $(& $e $s.status)`">$(& $e $s.status)</span></td><td>$(& $e $score)</td><td>$(& $e $s.durationSec)</td><td>$(& $e $s.message)</td></tr>")
+        # Older results have no per-step peaks.
+        $cpu = Get-BenchKitValue $s 'peakCpuTempC' $null
+        $gpu = Get-BenchKitValue $s 'peakGpuTempC' $null
+        $cpu = if ($null -ne $cpu) { $cpu } else { '-' }
+        $gpu = if ($null -ne $gpu) { $gpu } else { '-' }
+        & $add ("<tr><td>$(& $e $s.name)</td><td><span class=`"badge $(& $e $s.status)`">$(& $e $s.status)</span></td><td>$(& $e $score)</td><td>$(& $e $s.durationSec)</td><td>$(& $e $cpu)</td><td>$(& $e $gpu)</td><td>$(& $e $s.message)</td></tr>")
     }
     & $add '</table>'
 

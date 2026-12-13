@@ -8,8 +8,11 @@ Windows PowerShell in a hidden console of its own (CreateNoWindow). Cinebench, s
 start "parentconsole" /b /wait as Maxon's docs say, writes its result straight to the
 console it attaches to, not to stdout: redirecting it gives an empty file, seen for real on
 2026-12-12 while the console window showed "CB 8665.19 (0.00)". So this script reads its
-own console screen buffer after Cinebench exits and writes that to OutFile.
-Exit code: Cinebench's.
+own console screen buffer and writes that to OutFile.
+Cinebench stays open after printing its score (seen for real 2026-12-13: BenchKit waited
+until John closed the window), so once a "CB <score>" line is on screen this script waits
+a few seconds and closes Cinebench itself.
+Exit code: Cinebench's, or 0 when the score was read and this script closed Cinebench.
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'No output is written')]
 param(
@@ -27,21 +30,47 @@ $batch = [IO.Path]::ChangeExtension($OutFile, '.cmd')
 $stdout = [IO.Path]::ChangeExtension($OutFile, '.stdout.txt')
 $lines = @('@echo off', ('start "parentconsole" /b /wait "{0}" {1} 1>"{2}" 2>&1' -f $Exe, $TestArguments, $stdout), 'exit /b %errorlevel%')
 [IO.File]::WriteAllLines($batch, [string[]]$lines, (New-Object -TypeName Text.ASCIIEncoding))
-& "$env:SystemRoot\System32\cmd.exe" /d /c "`"$batch`""
-$code = $LASTEXITCODE
 
-$text = New-Object -TypeName System.Collections.Generic.List[string]
-try {
-    $width = $raw.BufferSize.Width
-    $last = $raw.CursorPosition.Y
-    $cells = $raw.GetBufferContents((New-Object -TypeName Management.Automation.Host.Rectangle -ArgumentList 0, 0, ($width - 1), $last))
-    for ($y = 0; $y -le $last; $y++) {
-        $chars = New-Object -TypeName char[] -ArgumentList $width
-        for ($x = 0; $x -lt $width; $x++) { $chars[$x] = $cells[$y, $x].Character }
-        $text.Add((New-Object -TypeName string -ArgumentList (, $chars)).TrimEnd())
+function Read-ConsoleText {
+    # Everything on this console's screen buffer so far, one string per line.
+    $text = New-Object -TypeName System.Collections.Generic.List[string]
+    try {
+        $width = $raw.BufferSize.Width
+        $last = $raw.CursorPosition.Y
+        $cells = $raw.GetBufferContents((New-Object -TypeName Management.Automation.Host.Rectangle -ArgumentList 0, 0, ($width - 1), $last))
+        for ($y = 0; $y -le $last; $y++) {
+            $chars = New-Object -TypeName char[] -ArgumentList $width
+            for ($x = 0; $x -lt $width; $x++) { $chars[$x] = $cells[$y, $x].Character }
+            $text.Add((New-Object -TypeName string -ArgumentList (, $chars)).TrimEnd())
+        }
+    }
+    catch { $text.Add("BenchKit could not read the console buffer: $($_.Exception.Message)") }
+    , $text
+}
+
+# Same console (NoNewWindow), so Cinebench writes to the buffer this script reads.
+$cmd = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -ArgumentList ('/d /c ""{0}""' -f $batch) -NoNewWindow -PassThru
+$null = $cmd.Handle  # keeps ExitCode readable on Windows PowerShell 5.1
+$closed = $false
+while (-not $cmd.WaitForExit(2000)) {
+    if (((Read-ConsoleText) -join "`n") -match '(?m)^\s*CB\s+[\d.,]+') {
+        # Give it a moment to finish writing, then close it: it would sit there until someone did.
+        if (-not $cmd.WaitForExit(5000)) {
+            Get-Process -ErrorAction SilentlyContinue | Where-Object {
+                $path = $null
+                try { $path = $_.Path } catch { $path = $null }
+                $path -and $path -eq $Exe
+            } | ForEach-Object { $null = & "$env:SystemRoot\System32\taskkill.exe" /PID $_.Id /T /F 2>&1 }
+            $null = $cmd.WaitForExit(15000)
+            $closed = $true
+        }
+        break
     }
 }
-catch { $text.Add("BenchKit could not read the console buffer: $($_.Exception.Message)") }
+$code = if ($closed) { 0 } else { $cmd.WaitForExit(); $cmd.ExitCode }
+
+$text = Read-ConsoleText
+if ($closed) { $text.Add('BenchKit closed Cinebench after it printed its score.') }
 # Whatever did reach stdout too, in case a later Cinebench build prints there.
 if (Test-Path -LiteralPath $stdout) { $text.Add([IO.File]::ReadAllText($stdout)) }
 [IO.File]::WriteAllText($OutFile, ($text -join "`r`n"), (New-Object -TypeName Text.UTF8Encoding -ArgumentList $false))

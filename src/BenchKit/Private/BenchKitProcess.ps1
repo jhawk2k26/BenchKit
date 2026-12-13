@@ -36,6 +36,11 @@ function Invoke-BenchKitProcess {
         $psi.CreateNoWindow = $true
         $p = [Diagnostics.Process]::Start($psi)
     }
+    elseif ((Get-BenchKitValue $Command 'VisibleConsole' $false)) {
+        # A visible window of its own, no redirection: the helper writes OutFile and ExitFile.
+        if ($Command.ExitFile) { Remove-Item -LiteralPath $Command.ExitFile -Force -ErrorAction SilentlyContinue }
+        $p = Start-Process -FilePath $Command.FilePath -ArgumentList $Command.Arguments -WorkingDirectory $Command.WorkingDirectory -PassThru -ErrorAction Stop
+    }
     else { $p = Start-Process @start }
     $null = $p.Handle  # Windows PowerShell 5.1 loses ExitCode unless the handle is opened early.
     $timedOut = $false
@@ -66,7 +71,15 @@ function Invoke-BenchKitProcess {
         }
     }
     $code = $null
-    if ($done) { $code = $p.ExitCode }
+    if ($done) {
+        $code = $p.ExitCode
+        # conhost does not pass the tool's exit code on; the helper saved it.
+        $exitFile = Get-BenchKitValue $Command 'ExitFile' $null
+        if ($exitFile) {
+            $saved = if (Test-Path -LiteralPath $exitFile) { ([IO.File]::ReadAllText($exitFile)).Trim() } else { '' }
+            $code = if ($saved -match '^-?\d+$') { [int]$saved } else { -1 }
+        }
+    }
     [pscustomobject]@{ ExitCode = $code; TimedOut = $timedOut; DurationSec = [math]::Round($watch.Elapsed.TotalSeconds, 1) }
 }
 
@@ -114,6 +127,38 @@ function Invoke-BenchKitKillTree {
     param([Parameter(Mandatory)][int]$ProcessId)
 
     $null = & taskkill.exe /PID $ProcessId /T /F 2>&1
+}
+
+function Close-BenchKitToolProcess {
+    <#
+    .SYNOPSIS
+    Closes anything still running from a tool's folder once its step is over, and
+    returns the names it closed. Seen for real on 2026-12-13: after the Cinebench step
+    ended, Cinebench stayed open and y-cruncher 1b took 42 s instead of 17 s (it got
+    48% of the CPU). Refuses folders that are too broad to own (a drive root, Windows).
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]], [object[]], [array])]
+    param([Parameter(Mandatory)][string]$ExePath)
+
+    $dir = [IO.Path]::GetDirectoryName($ExePath)
+    if (-not $dir) { return @() }
+    $dir = $dir.TrimEnd('\', '/')
+    $parts = @($dir -split '[\\/]' | Where-Object { $_ })
+    $broad = @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA, $env:APPDATA, $env:USERPROFILE) |
+        Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\', '/') }
+    if ($parts.Count -lt 2 -or ($broad | Where-Object { $dir -eq $_ -or $dir.StartsWith($env:SystemRoot + '\', [StringComparison]::OrdinalIgnoreCase) })) {
+        Write-Verbose "Not closing processes under '$dir': folder too broad."
+        return @()
+    }
+    $prefix = $dir + [IO.Path]::DirectorySeparatorChar
+    $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+            $path = $null
+            try { $path = $_.Path } catch { $path = $null }
+            $path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and $_.Id -ne $PID
+        })
+    foreach ($p in $left) { Invoke-BenchKitKillTree -ProcessId $p.Id }
+    @($left | ForEach-Object { $_.ProcessName } | Select-Object -Unique)
 }
 
 function Invoke-BenchKitWait {

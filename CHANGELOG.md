@@ -4,6 +4,7 @@
 
 - GPU: FurMark 2 (pinned, hashed zip) and Blender Benchmark CLI are installable and automated; `gpu` and `gpu-soak` recipes; GPU core, hot spot, memory temperature, power, clock and load peaks in the result, report and compare.
 - GUI: dark theme by default, with a remembered Light mode toggle.
+- Runs: Cinebench is closed once its score is printed, leftover tool processes are closed after each step, y-cruncher runs in a visible window, and the report shows peak CPU and GPU temperature per step.
 - Phase 4: WPF window (Tools, Tweaks, Run, Report, Share placeholder) over the module, `BenchKit.ps1` launcher with console commands, `BenchKit.cmd`, `Show-BenchKitGui`.
 - Phase 3: recipes (quick, standard, overnight), Cinebench 2026 and y-cruncher automation, sensor and WHEA capture, result JSON with schema, self-contained HTML report, notes, compare.
 
