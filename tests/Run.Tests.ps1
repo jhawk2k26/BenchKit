@@ -33,23 +33,23 @@ BeforeAll {
 AfterAll { Remove-Module BenchKit -ErrorAction SilentlyContinue }
 
 Describe 'recipes.json' {
-    It 'ships quick, standard and overnight' {
+    It 'ships quick, standard, overnight, gpu and gpu-soak' {
         $ids = (Get-Content -LiteralPath (Join-Path $repoRoot 'data/recipes.json') -Raw | ConvertFrom-Json).recipes.id
-        @($ids) | Should -Be @('quick', 'standard', 'overnight')
+        @($ids) | Should -Be @('quick', 'standard', 'overnight', 'gpu', 'gpu-soak')
     }
 
     It '<Id> has unique step ids, known kinds, automatable tools and timeouts' -ForEach $recipeCases {
         $ids = @($Recipe.steps.id)
         @($ids | Select-Object -Unique).Count | Should -Be $ids.Count
         foreach ($s in $Recipe.steps) {
-            $s.kind | Should -BeIn 'idle', 'cinebench', 'ycruncher-bench', 'ycruncher-stress'
+            $s.kind | Should -BeIn 'idle', 'cinebench', 'ycruncher-bench', 'ycruncher-stress', 'furmark-bench', 'furmark-stress', 'blender'
             if ($s.kind -ne 'idle') {
                 $t = $tools | Where-Object id -eq $s.tool
                 $t | Should -Not -BeNullOrEmpty
                 $t.automatable | Should -BeTrue
                 $s.timeoutSec | Should -BeGreaterThan 0
             }
-            if ($s.kind -eq 'ycruncher-stress') { $s.timeoutSec | Should -BeGreaterThan $s.durationSec }
+            if ($s.kind -in 'ycruncher-stress', 'furmark-stress') { $s.timeoutSec | Should -BeGreaterThan $s.durationSec }
         }
         $Recipe.pass.noWhea | Should -BeTrue
     }
@@ -110,6 +110,46 @@ Describe 'Step commands' {
             { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'x'; kind = 'ycruncher-bench'; size = '1b; calc' }) -ExePath 'C:\y.exe' -LogDir 'C:\r' } | Should -Throw '*Bad y-cruncher size*'
         }
     }
+
+    It 'builds FurMark 2 benchmark and stress command lines' {
+        InModuleScope BenchKit {
+            $log = Join-Path $TestDrive 'my results'
+            $exe = Join-Path $TestDrive 'furmark.exe'
+            $b = Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'fm'; kind = 'furmark-bench'; api = 'gl'; preset = '1440' }) -ExePath $exe -LogDir $log
+            $b.FilePath | Should -Be $exe
+            $b.Arguments | Should -Be '--demo furmark-gl --benchmark --no-score-box --p1440'
+            $b.OutputDir | Should -BeNullOrEmpty
+            $b.OwnConsole | Should -BeFalse
+            $s = Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'fm'; kind = 'furmark-stress'; api = 'vk'; width = 2560; height = 1440; durationSec = 600 }) -ExePath $exe -LogDir $log
+            $s.Arguments | Should -Be '--demo furmark-vk --benchmark --no-score-box --width 2560 --height 1440 --duration-ms 600000 --max-time 600'
+            { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'fm'; kind = 'furmark-bench'; preset = '720' }) -ExePath $exe -LogDir $log } | Should -Throw '*Unknown FurMark preset*'
+            { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'fm'; kind = 'furmark-bench'; api = 'dx' }) -ExePath $exe -LogDir $log } | Should -Throw '*Unknown FurMark api*'
+            { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'fm'; kind = 'furmark-stress'; durationSec = 1 }) -ExePath $exe -LogDir $log } | Should -Throw '*durationSec >= 10*'
+        }
+    }
+
+    It 'runs Blender Benchmark through its helper with the version, device and scenes' {
+        InModuleScope BenchKit {
+            $log = Join-Path $TestDrive 'r'
+            $exe = Join-Path $TestDrive 'benchmark-launcher-cli.exe'
+            $step = [pscustomobject]@{ id = 'blender'; kind = 'blender'; blenderVersion = '4.5.0'; device = 'auto'; scenes = @('monster', 'junkshop', 'classroom') }
+            $c = Get-BenchKitStepCommand -Step $step -ExePath $exe -LogDir $log
+            # In a visible conhost window (the console-capture helper runs Windows PowerShell with
+            # the Blender helper), so John can watch the downloads and renders.
+            $c.FilePath | Should -Match 'System32[\\/]conhost\.exe$'
+            $c.VisibleConsole | Should -BeTrue
+            $c.ExitFile | Should -Match 'blender\.exit\.txt$'
+            $c.Arguments | Should -Match '-Exe "?[^ ]*WindowsPowerShell[\\/]v1\.0[\\/]powershell\.exe"? '
+            $inner = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(([regex]::Match($c.Arguments, '-ArgumentsBase64 (\S+)')).Groups[1].Value))
+            $inner | Should -Match '-File "?[^"]*Helpers[\\/]Invoke-BlenderBenchmark\.ps1"? '
+            $inner | Should -Match ([regex]::Escape("-Version 4.5.0 -Device auto -Scenes monster,junkshop,classroom -JsonFile "))
+            $inner | Should -Match 'blender\.json"? -CacheDir "?[^"]*tools[\\/]blender-cache"?$'
+            $c.OutputDir | Should -Be $log
+            { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'b'; kind = 'blender'; blenderVersion = '4.5' }) -ExePath $exe -LogDir $log } | Should -Throw '*Bad Blender version*'
+            { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'b'; kind = 'blender'; device = 'METAL' }) -ExePath $exe -LogDir $log } | Should -Throw '*Unknown Blender device*'
+            { Get-BenchKitStepCommand -Step ([pscustomobject]@{ id = 'b'; kind = 'blender'; scenes = @('x & calc') }) -ExePath $exe -LogDir $log } | Should -Throw '*Bad Blender scene*'
+        }
+    }
 }
 
 Describe 'Output parsing' {
@@ -164,6 +204,76 @@ Describe 'Output parsing' {
             (ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ kind = 'ycruncher-stress' }) -Text "$Text`nFFTv4: Failed  Coefficient mismatch").Error | Should -Match 'Failed'
         }
     }
+
+    It 'reads the SCORE line FurMark 2.10.2 really printed (2026-12-13, RTX 5080)' {
+        InModuleScope BenchKit {
+            # Verbatim stdout of the 1080p preset run; the first line has no newline before the block,
+            # and the degree sign arrives as a broken byte.
+            $text = "Fullscreen mode enabled. Resolution: 1920x1080[ Demo Quick Stats ]`r`n- demo                 : FurMark (GL) (built-in: YES)`r`n- renderer             : NVIDIA GeForce RTX 5080/PCIe/SSE2`r`n- resolution           : 1920x1080`r`n- SCORE                : 22935`r`n- duration             : 60000 ms (60.001934 sec)`r`n- FPS (min/avg/max)    : 364.000000 / 382.101562 / 385.000000`r`n- GPU 0: ASUS RTX 5080 ASTRAL OC [10DE-2C02]`r`n  .max temperature: 62" + [char]0xFFFD + "C`r`n"
+            $p = ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ kind = 'furmark-bench' }) -Text $text
+            $p.Score.value | Should -Be 22935
+            $p.Score.unit | Should -Be 'pts'
+            $p.Score.higherIsBetter | Should -BeTrue
+            (ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ kind = 'furmark-stress' }) -Text "[ Demo Quick Stats ]`n- SCORE                : 17388`n").Score.value | Should -Be 17388
+            # The command line echoed in FurMark's log holds "--no-score-box": not a score.
+            (ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ kind = 'furmark-bench' }) -Text 'furmark.exe --demo furmark-gl --benchmark --no-score-box --p1080').Score | Should -BeNullOrEmpty
+        }
+    }
+
+    It 'sums Blender samples per minute over the scenes, from the JSON file or mixed log text' {
+        InModuleScope BenchKit {
+            $step = [pscustomobject]@{ id = 'blender'; kind = 'blender'; scenes = @('monster', 'junkshop', 'classroom') }
+            $json = '[{"scene":{"label":"monster"},"stats":{"samples_per_minute":5000.5}},{"scene":{"label":"junkshop"},"stats":{"samples_per_minute":2500.25}},{"scene":{"label":"classroom"},"stats":{"samples_per_minute":2000}}]'
+            $dir = Join-Path $TestDrive 'blender-out'
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $dir 'blender.json') -Value $json
+            $r = ConvertFrom-BenchKitStepOutput -Step $step -Text '' -OutputDir $dir
+            $r.Score.value | Should -Be 9500.75
+            $r.Score.unit | Should -Be 'samples/min'
+            $r.Score.higherIsBetter | Should -BeTrue
+            # No file: the same JSON inside the step log, wrapped in launcher chatter.
+            (ConvertFrom-BenchKitStepOutput -Step $step -Text "> benchmark-launcher-cli benchmark`n$json`nBenchmark done" -OutputDir (Join-Path $TestDrive 'nope')).Score.value | Should -Be 9500.75
+            # Two of three scenes: no score, and an error that says so.
+            $two = '[{"stats":{"samples_per_minute":1}},{"stats":{"samples_per_minute":2}}]'
+            $p = ConvertFrom-BenchKitStepOutput -Step $step -Text $two
+            $p.Score | Should -BeNullOrEmpty
+            $p.Error | Should -Match '2 of 3 scenes'
+        }
+    }
+
+    It 'reads the JSON Blender Benchmark 3.3.0 really printed (2026-12-13, RTX 5080, OptiX)' {
+        InModuleScope BenchKit {
+            # Trimmed to the fields that matter; values verbatim.
+            $json = @'
+[
+  { "blender_version": { "version": "4.5.0" }, "scene": { "label": "monster" }, "device_info": { "device_type": "OPTIX" },
+    "stats": { "device_peak_memory": 1297.87, "number_of_samples": 2391, "time_for_samples": 30.044315, "samples_per_minute": 4774.946608035497, "time_limit": 30 } },
+  { "blender_version": { "version": "4.5.0" }, "scene": { "label": "junkshop" }, "device_info": { "device_type": "OPTIX" },
+    "stats": { "device_peak_memory": 4833.48, "number_of_samples": 1281, "time_for_samples": 30.192022, "samples_per_minute": 2545.7056171991394, "time_limit": 30 } },
+  { "blender_version": { "version": "4.5.0" }, "scene": { "label": "classroom" }, "device_info": { "device_type": "OPTIX" },
+    "stats": { "device_peak_memory": 1382.26, "number_of_samples": 1281, "time_for_samples": 31.092669, "samples_per_minute": 2471.9653369094817, "time_limit": 30 } }
+]
+'@
+            $step = [pscustomobject]@{ id = 'blender'; kind = 'blender'; scenes = @('monster', 'junkshop', 'classroom') }
+            (ConvertFrom-BenchKitStepOutput -Step $step -Text $json).Score.value | Should -Be 9792.62
+        }
+    }
+
+    It 'explains the Windows side-by-side error a broken Blender cache gave on a real run' {
+        InModuleScope BenchKit {
+            $text = 'ERROR: fork/exec C:\x\blender.exe: The application has failed to start because its side-by-side configuration is incorrect.'
+            $p = ConvertFrom-BenchKitStepOutput -Step ([pscustomobject]@{ id = 'blender'; kind = 'blender'; scenes = @('monster') }) -Text $text
+            $p.Score | Should -BeNullOrEmpty
+            $p.Error | Should -Match 'blender-cache'
+        }
+    }
+
+    It 'ships the Blender helper as a standalone script that parses' {
+        $helper = Join-Path $repoRoot 'src/BenchKit/Helpers/Invoke-BlenderBenchmark.ps1'
+        $errors = $null
+        [void][Management.Automation.Language.Parser]::ParseFile($helper, [ref]$null, [ref]$errors)
+        $errors | Should -BeNullOrEmpty
+    }
 }
 
 Describe 'Sensors and status rules' {
@@ -177,6 +287,52 @@ Describe 'Sensors and status rules' {
             $s.PeakCpuTempC | Should -Be 88.1
             $s.PeakGpuTempC | Should -Be 70
             $s.MinPerfLimitPct | Should -Be 93
+        }
+    }
+
+    It 'reports the last line a running tool wrote, from its newest log, without the progress bar drawing' {
+        InModuleScope BenchKit {
+            $out = Join-Path $TestDrive 'blender.out.txt'
+            $err = Join-Path $TestDrive 'blender.err.txt'
+            # Blender's first run (2026-12-13): download progress redrawn with carriage returns.
+            [IO.File]::WriteAllText($out, "Device auto-picked: OPTIX`r`nDownloading scene junkshop`r`n[=====>          ] 1000 / 352488041 0.00%`r[==============>  ] 344145447 / 352488041 97.63%")
+            Set-Content -LiteralPath $err -Value ''
+            Get-BenchKitProcessStatusLine -Path @($out, $err) | Should -Be '344145447 / 352488041 97.63%'
+            Start-Sleep -Milliseconds 50
+            Set-Content -LiteralPath $err -Value "Warming up monster`nBenchmarking junkshop"
+            (Get-Item -LiteralPath $err).LastWriteTimeUtc = (Get-Item -LiteralPath $out).LastWriteTimeUtc.AddSeconds(5)
+            Get-BenchKitProcessStatusLine -Path @($out, $err) | Should -Be 'Benchmarking junkshop'
+            Get-BenchKitProcessStatusLine -Path @((Join-Path $TestDrive 'missing.txt')) | Should -BeNullOrEmpty
+            Get-BenchKitProcessStatusLine -Path @() | Should -BeNullOrEmpty
+        }
+    }
+
+    It 'picks GPU core, hot spot, memory, power, clock and load out of LHM sensors and keeps the peaks' {
+        InModuleScope BenchKit {
+            $mk = { param($t, $n, $v) [pscustomobject]@{ SensorType = $t; Name = $n; Value = $v } }
+            $first = @(
+                (& $mk 'Temperature' 'GPU Core' 61.24), (& $mk 'Temperature' 'GPU Hot Spot' 72.0), (& $mk 'Temperature' 'GPU Memory Junction' 68),
+                (& $mk 'Power' 'GPU Package' 301.4), (& $mk 'Clock' 'GPU Core' 2850), (& $mk 'Clock' 'GPU Memory' 15000), (& $mk 'Load' 'GPU Core' 99), (& $mk 'Load' 'GPU Memory' 40)
+            )
+            $r = ConvertTo-BenchKitGpuReading -Sensor $first
+            $r.CoreTempC | Should -Be 61.2
+            $r.HotSpotC | Should -Be 72
+            $r.MemoryTempC | Should -Be 68
+            $r.PowerW | Should -Be 301.4
+            $r.CoreClockMHz | Should -Be 2850
+            $r.LoadPct | Should -Be 99
+            Mock Test-BenchKitAdmin { $false }
+            $session = Open-BenchKitSensor -LibraryPath (Join-Path $TestDrive 'none-such.dll')
+            $session.Source | Should -Be 'none'
+            Add-BenchKitSensorSample -Session $session -Sample ([pscustomobject]@{ CpuTempC = 70; GpuTempC = 72; Gpu = $r; PerfLimitPct = 100 })
+            $cooler = ConvertTo-BenchKitGpuReading -Sensor @((& $mk 'Temperature' 'GPU Core' 55), (& $mk 'Power' 'GPU Package' 350))
+            Add-BenchKitSensorSample -Session $session -Sample ([pscustomobject]@{ CpuTempC = 60; GpuTempC = 55; Gpu = $cooler; PerfLimitPct = 100 })
+            $data = ConvertTo-BenchKitGpuSensorData -Peak $session.Gpu
+            $data.peakCoreTempC | Should -Be 61.2
+            $data.peakPowerW | Should -Be 350
+            $data.peakHotSpotC | Should -Be 72
+            ConvertTo-BenchKitGpuSensorData -Peak (Get-BenchKitBlankGpuReading) | Should -BeNullOrEmpty
+            (ConvertTo-BenchKitGpuReading -Sensor @()).CoreTempC | Should -BeNullOrEmpty
         }
     }
 

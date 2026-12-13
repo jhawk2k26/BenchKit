@@ -47,6 +47,7 @@ function Invoke-BenchKitGuiCommand {
             'AfterKeepOff' { Invoke-BenchKitGuiBackground -Action KeepOff }
             'AfterRunAgain' { Invoke-BenchKitGuiRun -Again }
             'ElevateButton' { Invoke-BenchKitGuiElevate }
+            'ThemeLight' { Switch-BenchKitGuiTheme }
             'LogClear' { $gui.Log.Clear(); if ($gui.Controls['LogBox']) { $gui.Controls['LogBox'].Clear() } }
             'Loaded' { Invoke-BenchKitGuiRefresh -What Tools, Tweaks, Recipes, Results, Closed -Recover }
             'Tick' { Sync-BenchKitGuiJob }
@@ -67,7 +68,7 @@ function Get-BenchKitGuiClickName {
         'RunPreview', 'RunStart', 'StopButton',
         'ReportRefresh', 'ReportOpen', 'ReportSaveAs', 'ReportOpenFolder', 'ReportSaveNote', 'ReportCompare',
         'BackgroundScan', 'BackgroundPreview', 'BackgroundClose', 'BackgroundKill', 'BackgroundRestore', 'AfterRestart', 'AfterKeepOff', 'AfterRunAgain',
-        'ElevateButton', 'LogClear')
+        'ElevateButton', 'LogClear', 'ThemeLight')
 }
 
 function Register-BenchKitGuiEvent {

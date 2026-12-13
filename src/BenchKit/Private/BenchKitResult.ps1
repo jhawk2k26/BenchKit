@@ -65,7 +65,7 @@ function Invoke-BenchKitStep {
         }
         $parsed = ConvertFrom-BenchKitStepOutput -Step $Step -Text $text -OutputDir $cmd.OutputDir
         $r.score = $parsed.Score
-        $needsScore = $Step.kind -in 'cinebench', 'ycruncher-bench'
+        $needsScore = $Step.kind -in 'cinebench', 'ycruncher-bench', 'furmark-bench', 'blender'
         if ($proc.TimedOut) { $r.status = 'Fail'; $r.message = "Timed out after $($proc.DurationSec) s and was stopped." }
         elseif ($proc.ExitCode -ne 0) { $r.status = 'Fail'; $r.message = "Exited with code $($proc.ExitCode)." }
         elseif ($parsed.Error) { $r.status = 'Fail'; $r.message = $parsed.Error }

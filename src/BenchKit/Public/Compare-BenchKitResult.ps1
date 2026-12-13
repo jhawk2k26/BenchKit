@@ -59,5 +59,11 @@ function Compare-BenchKitResult {
     }
     & $row 'peak CPU temp' 'C' (Get-BenchKitValue $a.sensors 'peakCpuTempC' $null) (Get-BenchKitValue $b.sensors 'peakCpuTempC' $null) $false
     & $row 'peak GPU temp' 'C' (Get-BenchKitValue $a.sensors 'peakGpuTempC' $null) (Get-BenchKitValue $b.sensors 'peakGpuTempC' $null) $false
+    $gpuA = Get-BenchKitValue $a.sensors 'gpu' $null
+    $gpuB = Get-BenchKitValue $b.sensors 'gpu' $null
+    if ($gpuA -or $gpuB) {
+        & $row 'peak GPU hot spot' 'C' (Get-BenchKitValue $gpuA 'peakHotSpotC' $null) (Get-BenchKitValue $gpuB 'peakHotSpotC' $null) $false
+        & $row 'peak GPU power' 'W' (Get-BenchKitValue $gpuA 'peakPowerW' $null) (Get-BenchKitValue $gpuB 'peakPowerW' $null) $false
+    }
     [pscustomobject]@{ Metric = 'status'; Unit = ''; Reference = $a.status; Difference = $b.status; Delta = $null; DeltaPct = $null; Verdict = 'n/a' }
 }

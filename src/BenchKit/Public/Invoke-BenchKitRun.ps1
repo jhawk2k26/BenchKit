@@ -137,6 +137,7 @@ function Invoke-BenchKitRun {
             samples         = $(if ($sensor) { $sensor.Samples } else { 0 })
             peakCpuTempC    = $(if ($sensor) { $sensor.PeakCpuTempC } else { $null })
             peakGpuTempC    = $(if ($sensor) { $sensor.PeakGpuTempC } else { $null })
+            gpu             = $(if ($sensor) { ConvertTo-BenchKitGpuSensorData -Peak (Get-BenchKitValue $sensor 'Gpu' $null) } else { $null })
             minPerfLimitPct = $(if ($sensor) { $sensor.MinPerfLimitPct } else { $null })
             warnings        = @(if ($sensor) { $sensor.Warnings })
         }
