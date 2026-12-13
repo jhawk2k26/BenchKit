@@ -535,6 +535,50 @@ Describe 'Invoke-BenchKitRun' {
         $schema = Get-Content -LiteralPath (Join-Path $repoRoot 'schema/result.schema.json') -Raw
         Get-Content $r.ResultPath -Raw | Test-Json -Schema $schema | Should -BeTrue
     }
+
+    Context 'background apps' {
+        BeforeEach {
+            $block = [pscustomobject][ordered]@{ closed = @('Microsoft OneDrive'); notClosed = @(); cameBack = @(); stillClosed = @('Microsoft OneDrive'); loadBefore = [pscustomobject]@{ cpuPct = 9.5; ramMB = 8000 }; loadAfter = [pscustomobject]@{ cpuPct = 2.5; ramMB = 7600 } }
+            Mock Close-BenchKitRunBackground -ModuleName BenchKit { $block }
+            Mock Read-BenchKitBackgroundStore -ModuleName BenchKit { [pscustomobject]@{ id = 'onedrive'; name = 'Microsoft OneDrive'; path = 'C:\x\OneDrive.exe' } }
+            Mock Start-BenchKitBackgroundApp -ModuleName BenchKit { [pscustomobject]@{ Id = 'onedrive'; Name = 'Microsoft OneDrive'; Status = 'Restarted'; Message = '' } }
+            Mock Test-BenchKitInteractive -ModuleName BenchKit { $false }
+        }
+
+        It 'closes the picked apps, records names and load, and restarts them with -AfterRun Restart' {
+            $r = Invoke-BenchKitRun -Class $plain -BackgroundId onedrive -AfterRun Restart -Confirm:$false
+            Should -Invoke Close-BenchKitRunBackground -ModuleName BenchKit -Times 1 -Exactly -ParameterFilter { $Id -contains 'onedrive' }
+            $saved = Get-Content $r.ResultPath -Raw | ConvertFrom-Json
+            $saved.background.closed | Should -Be 'Microsoft OneDrive'
+            $saved.background.loadAfter.cpuPct | Should -Be 2.5
+            (Get-Content $r.ReportPath -Raw) | Should -Match 'Background apps'
+            Should -Invoke Start-BenchKitBackgroundApp -ModuleName BenchKit -Times 1 -Exactly
+        }
+
+        It 'keeps them off, with a warning, when nobody can be asked' {
+            $null = Invoke-BenchKitRun -Class $plain -CloseBackground -Confirm:$false -WarningVariable w -WarningAction SilentlyContinue
+            ($w -join ' ') | Should -Match 'Still closed: Microsoft OneDrive.*Windows restarts'
+            Should -Invoke Start-BenchKitBackgroundApp -ModuleName BenchKit -Times 0
+        }
+
+        It 'asks in a console, and Run again repeats the recipe with the apps still closed' {
+            Mock Test-BenchKitInteractive -ModuleName BenchKit { $true }
+            $script:asked = 0
+            Mock Read-BenchKitBackgroundChoice -ModuleName BenchKit { $script:asked++; if ($script:asked -eq 1) { 'Again' } else { 'KeepOff' } }
+            $r = @(Invoke-BenchKitRun -Class $plain -CloseBackground -Confirm:$false -WarningAction SilentlyContinue)
+            @($r | Where-Object { $_.PSObject.Properties['ResultPath'] }).Count | Should -Be 2
+            Should -Invoke Close-BenchKitRunBackground -ModuleName BenchKit -Times 1 -Exactly
+            Should -Invoke Read-BenchKitBackgroundChoice -ModuleName BenchKit -Times 2 -Exactly
+            $r[1].background.closed | Should -BeNullOrEmpty
+            $r[1].background.stillClosed | Should -Be 'Microsoft OneDrive'
+        }
+
+        It 'Later leaves the question to the window' {
+            $null = Invoke-BenchKitRun -Class $plain -AfterRun Later -Confirm:$false -WarningVariable w -WarningAction SilentlyContinue
+            ($w -join ' ') | Should -Not -Match 'Still closed'
+            Should -Invoke Close-BenchKitRunBackground -ModuleName BenchKit -Times 0
+        }
+    }
 }
 
 Describe 'Results: list, notes, report, compare' {

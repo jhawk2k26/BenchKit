@@ -47,8 +47,8 @@ Describe 'GUI window definition' {
         $xamlText | Should -Not -Match '\s(Click|Checked|SelectionChanged|Loaded)="'
     }
 
-    It 'has the five tabs the plan names' {
-        foreach ($tab in 'TabTools', 'TabTweaks', 'TabRun', 'TabReport', 'TabShare') { $xamlText | Should -Match "x:Name=`"$tab`"" }
+    It 'has the six tabs the plan names' {
+        foreach ($tab in 'TabTools', 'TabTweaks', 'TabBackground', 'TabRun', 'TabReport', 'TabShare') { $xamlText | Should -Match "x:Name=`"$tab`"" }
     }
 
     It 'ships the Share tab disabled: nothing can be sent yet' {
@@ -76,6 +76,7 @@ Describe 'CLI parity' {
             Mock Invoke-BenchKitGuiRun { }
             Mock Invoke-BenchKitGuiReport { }
             Mock Invoke-BenchKitGuiElevate { }
+            Mock Invoke-BenchKitGuiBackground { }
             Mock Save-BenchKitGuiSetting { }
             Initialize-BenchKitGuiState
             $names = Get-BenchKitGuiControlName -Xaml $Xaml
@@ -510,6 +511,9 @@ Describe 'GUI window (Windows, STA)' -Skip:(-not $canShowWpf) {
             $c.AdminText.Text | Should -Not -BeNullOrEmpty
             $c.ShareButton.IsEnabled | Should -BeFalse
             $c.StopButton.IsEnabled | Should -BeFalse
+            $c.AfterRunPanel.Visibility | Should -Be 'Collapsed'
+            Import-BenchKitGuiBackground -Kind Apps -Item @([pscustomobject]@{ Id = 'a'; Name = 'A'; Impact = 'High'; Source = 'Tray'; CpuPct = 9; RamMB = 1; DiskMBps = 0; GpuPct = $null; Processes = 1; Note = ''; Suggested = $true })
+            $c.BackgroundGrid.Items.Count | Should -Be 1
         }
     }
 
@@ -566,6 +570,79 @@ Describe 'GUI window (Windows, STA)' -Skip:(-not $canShowWpf) {
             $c.RunStart.IsEnabled | Should -BeTrue
             $c.StopButton.IsEnabled | Should -BeFalse
             $c.LogBox.Text | Should -Match 'tiny: done'
+        }
+    }
+}
+
+Describe 'GUI background apps' {
+    BeforeEach {
+        InModuleScope BenchKit {
+            Initialize-BenchKitGuiState
+            Mock Invoke-BenchKitGuiJob { $true }
+            $panel = [pscustomobject]@{ Visibility = 'Collapsed' }
+            $script:BenchKitGui.Controls['AfterRunPanel'] = $panel
+            $script:BenchKitGui.Controls['AfterRunText'] = [pscustomobject]@{ Text = '' }
+            $script:BenchKitGui.Controls['BackgroundClosedText'] = [pscustomobject]@{ Text = '' }
+            $app = { param($id, $impact, $suggested) [pscustomobject]@{ Id = $id; Name = "App $id"; Impact = $impact; Source = 'Tray'; CpuPct = 1; RamMB = 2; DiskMBps = 0; GpuPct = $null; Processes = 1; Note = ''; Suggested = $suggested } }
+            Import-BenchKitGuiBackground -Kind Apps -Item @((& $app 'onedrive' 'High' $true), (& $app 'steam' 'Medium' $true), (& $app 'tiny' 'Low' $false))
+        }
+    }
+    AfterEach { InModuleScope BenchKit { $script:BenchKitGui = $null } }
+
+    It 'checks High and Medium impact apps, then keeps the user''s checks on a rescan' {
+        InModuleScope BenchKit {
+            Get-BenchKitGuiChecked -Table Background | Should -Be @('onedrive', 'steam')
+            foreach ($v in $script:BenchKitGui.Tables.Background.DefaultView) { if ($v['Id'] -eq 'steam') { $v['Selected'] = $false } }
+            Import-BenchKitGuiBackground -Kind Apps -Item @([pscustomobject]@{ Id = 'steam'; Name = 's'; Impact = 'High'; Source = ''; CpuPct = 9; RamMB = 1; DiskMBps = 0; GpuPct = 0; Processes = 1; Note = ''; Suggested = $true })
+            Get-BenchKitGuiChecked -Table Background | Should -BeNullOrEmpty
+        }
+    }
+
+    It 'asks before closing, warns about unsaved work before killing, and previews without asking' {
+        InModuleScope BenchKit {
+            Mock Show-BenchKitGuiConfirm { $false }
+            Invoke-BenchKitGuiBackground -Action Close
+            Invoke-BenchKitGuiBackground -Action Kill
+            Should -Invoke Show-BenchKitGuiConfirm -Times 1 -Exactly -ParameterFilter { $Message -match 'politely' }
+            Should -Invoke Show-BenchKitGuiConfirm -Times 1 -Exactly -ParameterFilter { $Message -match 'KILL' -and $Message -match 'LOST' }
+            Should -Invoke Invoke-BenchKitGuiJob -Times 0 -Exactly
+            Invoke-BenchKitGuiBackground -Action Preview
+            Should -Invoke Invoke-BenchKitGuiJob -Times 1 -Exactly -ParameterFilter { $Arguments.Preview -and -not $Arguments.Kill -and $Script -match 'Stop-BenchKitBackgroundApp .*-WhatIf:\$Preview' }
+            Mock Show-BenchKitGuiConfirm { $true }
+            Invoke-BenchKitGuiBackground -Action Kill
+            Should -Invoke Invoke-BenchKitGuiJob -Times 1 -Exactly -ParameterFilter { $Arguments.Kill -and @($Arguments.Id).Count -eq 2 }
+        }
+    }
+
+    It 'shows the after-run prompt while apps are closed, and Keep them off only hides it' {
+        InModuleScope BenchKit {
+            Import-BenchKitGuiData -Kind Closed -Item @([pscustomobject]@{ Kind = 'Closed'; Value = [pscustomobject]@{ Id = 'onedrive'; Name = 'Microsoft OneDrive' } })
+            $c = $script:BenchKitGui.Controls
+            $c.AfterRunPanel.Visibility | Should -Be 'Visible'
+            $c.BackgroundClosedText.Text | Should -Match 'Microsoft OneDrive'
+            ($script:BenchKitGui.Log -join "`n") | Should -Match 'has not brought them back'
+            Invoke-BenchKitGuiCommand -Name 'AfterKeepOff'
+            $c.AfterRunPanel.Visibility | Should -Be 'Collapsed'
+            $script:BenchKitGui.Log[-1] | Should -Match 'until you press Restore .* or Windows restarts'
+            Should -Invoke Invoke-BenchKitGuiJob -Times 0 -Exactly
+            Invoke-BenchKitGuiCommand -Name 'AfterRestart'
+            Should -Invoke Invoke-BenchKitGuiJob -Times 1 -Exactly -ParameterFilter { $Script -match 'Start-BenchKitBackgroundApp' }
+        }
+    }
+
+    It 'closes the checked apps with the run when asked, and Run again closes nothing and asks nothing' {
+        InModuleScope BenchKit -Parameters @{ Class = $fakeClass } {
+            param($Class)
+            $script:BenchKitGui.Class = $Class
+            $script:BenchKitGui.Recipes = @(Get-BenchKitRecipe -Class $Class)
+            $script:BenchKitGui.Controls['RunCloseBackground'] = [pscustomobject]@{ IsChecked = $true }
+            Mock Show-BenchKitGuiConfirm { $true }
+            Invoke-BenchKitGuiRun
+            Should -Invoke Show-BenchKitGuiConfirm -Times 1 -Exactly -ParameterFilter { $Message -match 'onedrive, steam' }
+            Should -Invoke Invoke-BenchKitGuiJob -Times 1 -Exactly -ParameterFilter { ($Arguments.BackgroundId -join ',') -eq 'onedrive,steam' -and $Script -match '-AfterRun Later' }
+            Invoke-BenchKitGuiCommand -Name 'AfterRunAgain'
+            Should -Invoke Show-BenchKitGuiConfirm -Times 1 -Exactly
+            Should -Invoke Invoke-BenchKitGuiJob -Times 1 -Exactly -ParameterFilter { -not $Arguments.BackgroundId }
         }
     }
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased (v2 rewrite)
 
+- Phase 5: background apps. Scan (Tray, Startup, Other) with 5 s of CPU, RAM, I/O and GPU load grouped by impact, polite close or explicit kill, crash-safe restore as the normal user, `Invoke-BenchKitRun -CloseBackground` with a `background` block in the result and report, Background tab and an after-run prompt. See docs/background.md.
 - GPU: FurMark 2 (pinned, hashed zip) and Blender Benchmark CLI are installable and automated; `gpu` and `gpu-soak` recipes; GPU core, hot spot, memory temperature, power, clock and load peaks in the result, report and compare.
 - GUI: dark theme by default, with a remembered Light mode toggle.
 - Runs: Cinebench is closed once its score is printed, leftover tool processes are closed after each step, y-cruncher runs in a visible window, and the report shows peak CPU and GPU temperature per step.

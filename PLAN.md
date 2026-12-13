@@ -10,14 +10,11 @@ No Windows shell available? Write the code and Pester tests anyway, run PSScript
 
 A one-command Windows kit that installs benchmark and stress tools, runs a repeatable validation recipe, logs sensors, writes a pass/fail report, and (opt-in) shares an anonymized result to a public baseline dataset, so the next person with the same hardware can see what "normal" looks like.
 
-Two entry points, one engine:
-
-- Fresh install: a generated `autounattend.xml` plus first-logon bootstrap, used with a stock Microsoft ISO (USB root, or Ventoy's auto_install plugin).
-- Existing install: run `BenchKit.ps1` (GUI or CLI).
+One entry point: run `BenchKit.ps1` (GUI or CLI) on the Windows you already have. Before a run it can close background apps that skew scores, and afterwards it can put them back.
 
 ## Out of scope for v2.0
 
-Building or distributing Windows images. Bundling or mirroring third-party binaries. BIOS, voltage or overclock changes. Driver installs. Debloat or app removal. Deleting OneDrive folders. User accounts or logins. Any server beyond the single submit endpoint. Linux.
+Building or distributing Windows images. Bundling or mirroring third-party binaries. BIOS, voltage or overclock changes. Driver installs. Debloat or app removal. Disabling, uninstalling or changing the autostart of any app. Stopping Windows services. Touching security software. Deleting OneDrive folders. User accounts or logins. Any server beyond the single submit endpoint. Linux.
 
 ## Hard rules
 
@@ -79,7 +76,16 @@ After each completed run, ask once, clearly and skippably, to share. Show the ex
 - [x] 2 Tweaks. A small reversible set driven by profile (power plan, Game DVR capture, sleep and display timeouts during runs). Detect, apply, undo, restore point.
 - [x] 3 Run and report. Recipes, Cinebench and y-cruncher automation, sensor and WHEA capture, JSON, HTML report, notes, compare.
 - [x] 4 GUI. One WPF window over the module: Tools, Tweaks, Run, Report, Share. Full CLI parity.
-- [ ] 5 Fresh-install path. `autounattend.xml` generator, first-logon bootstrap, Ventoy auto_install snippet, docs.
+- [x] 5 Background apps. Before a run, find what is running behind the benchmark, show its load, close what the user picks, and offer to bring it back afterwards.
+  - Scan (`Get-BenchKitBackgroundApp`): processes in the user's session that are not part of Windows, tagged Tray (path matches an `ExecutablePath` under `HKCU\Control Panel\NotifyIconSettings`, the list the Windows 11 tray settings page reads), Startup (Run keys, Startup folder, logon scheduled tasks) or Other (any user process above the load threshold).
+  - Load: sample each for about 5 s: CPU %, RAM, disk read/write rate, GPU % where the GPU Engine counter exists. Group High, Medium, Low impact. Thresholds, the never-touch list and known polite exit commands (such as `OneDrive.exe /shutdown`) live in `data/background.json`.
+  - Never listed, never closed: Windows processes and services, security software, driver and audio service processes, BenchKit, LibreHardwareMonitor, the tools a recipe uses, and Xbox Game Bar / Game Mode on dual-CCD X3D CPUs (rule 7).
+  - Close (`Stop-BenchKitBackgroundApp`, `-WhatIf`): polite by default (the app's own exit command, else a close message to its windows). Kill is a separate explicit choice with an unsaved-work warning. Before closing, save each app's path and command line to `state/background.json` so a crash or killed BenchKit still offers to restore them. Rescan right before the run and flag apps that came back by themselves.
+  - After the run the window stays on a prompt: Restart them (relaunch as the normal user, not elevated), Keep them off (with a warning that they stay closed only until restart or reboot; nothing is disabled), Run again (same recipe, apps still closed). `Start-BenchKitBackgroundApp` restores. The CLI asks the same question.
+  - Run integration: `Invoke-BenchKitRun -CloseBackground` (or `-BackgroundId`). Result JSON gets a `background` block: names of closed apps and user-session CPU and RAM load before and after. Names only, no paths. The report shows it.
+  - GUI: a Background tab (grid grouped by impact; Scan, Close, Kill, Restore) and the post-run prompt on the Run tab. Full CLI parity.
+  - Known limits, documented: no supported API lists tray icons on Windows 11 (the toolbar trick broke in 22H2) and `NotifyIconSettings` is undocumented and includes apps that once had an icon, so expect misses; apps relaunched by their own service (Armoury Crate, iCUE, G Hub) come back and v1 only reports it; relaunching unelevated from elevated BenchKit needs a one-shot Limited scheduled task; saved command lines may carry one-time flags; 5 s sampling is a snapshot; per-process GPU counters may be missing or localized; Windows' own work (Update, Search indexer, Defender scan) is a read-only warning, never stopped.
+  - Tests: Pester with mocked processes, registry and counters, including the never-touch list, the crash-restore file and `-WhatIf`. A real close and restore of OneDrive on the owner's PC is manual and listed as untested until done.
 - [ ] 6 Share, client side. Result schema, sanitizer, Share dialog, POST, outbox. Test against a local mock.
 - [ ] 7 Share, server side. Worker, D1 table, rate limit, daily cap, export route, daily pull-request Action, `baselines.json`, Pages. Test locally; the owner deploys.
 - [ ] 8 Ship. README (what and why, 60-second quick start, screenshots, safety, FAQ, third-party license table, privacy note, disclaimers below), CONTRIBUTING, SECURITY, CHANGELOG, release zip with SHA256, tag `v2.0.0`.

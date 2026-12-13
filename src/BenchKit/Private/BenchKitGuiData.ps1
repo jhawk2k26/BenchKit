@@ -26,7 +26,7 @@ function Get-BenchKitGuiChecked {
     [CmdletBinding()]
     [OutputType([object[]], [array])]
     param(
-        [Parameter(Mandatory)][ValidateSet('Tools', 'Tweaks')][string]$Table,
+        [Parameter(Mandatory)][ValidateSet('Tools', 'Tweaks', 'Background')][string]$Table,
         [scriptblock]$Where
     )
 
@@ -135,6 +135,14 @@ function Import-BenchKitGuiData {
             if ($gui.Recipes.Count) { $combo.SelectedIndex = [math]::Min($index, $gui.Recipes.Count - 1) }
         }
         Show-BenchKitGuiRecipe
+    }
+
+    if ($Kind -contains 'Closed') {
+        $closed = @(& $of 'Closed')
+        $wasEmpty = -not @($gui.Closed).Count
+        Import-BenchKitGuiBackground -Kind Closed -Item $closed
+        # A crash or a killed BenchKit left apps closed: say so once, when the window opens.
+        if ($closed -and $wasEmpty) { Write-BenchKitGuiLog ('BenchKit closed these apps and has not brought them back: {0}. Use Restart them (Run tab) or Restore (Background tab).' -f (($closed | ForEach-Object { $_.Name }) -join ', ')) }
     }
 
     if ($Kind -contains 'Results') {

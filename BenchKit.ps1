@@ -10,6 +10,8 @@ from the console.
     .\BenchKit.ps1 install -Recommended -WhatIf
     .\BenchKit.ps1 run -Recipe quick -OpenReport
     .\BenchKit.ps1 results -Last 5
+    .\BenchKit.ps1 apps                     list background apps and their load
+    .\BenchKit.ps1 run -CloseBackground     close High/Medium impact apps, then run
 
 Everything after the command is passed to the module function unchanged, so every
 parameter of the function works here (Get-Help <function> lists them). A full
@@ -43,6 +45,9 @@ $commands = [ordered]@{
     'report'        = 'Export-BenchKitReport'
     'note'          = 'Set-BenchKitResultNote'
     'compare'       = 'Compare-BenchKitResult'
+    'apps'          = 'Get-BenchKitBackgroundApp'
+    'close-apps'    = 'Stop-BenchKitBackgroundApp'
+    'restore-apps'  = 'Start-BenchKitBackgroundApp'
 }
 
 if ($Command -in 'help', '-h', '--help', '/?') {
