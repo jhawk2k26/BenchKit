@@ -29,3 +29,6 @@ coverage.xml
 *.pshistory
 .vscode/
 Thumbs.db
+
+# Release builds (build/Build-Release.ps1)
+dist/

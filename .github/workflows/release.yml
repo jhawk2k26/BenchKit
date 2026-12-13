@@ -1,0 +1,43 @@
+name: Release build
+
+# Runs only when a version tag is pushed by hand (git push origin v2.0.0). Builds the
+# release zip and its SHA-256 with build/Build-Release.ps1, smoke-tests it on Windows
+# PowerShell 5.1 and PowerShell 7, and keeps both files as a workflow artifact.
+# It publishes nothing: the maintainer attaches the files to a GitHub release by hand.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build the zip
+        id: build
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $r = ./build/Build-Release.ps1 -Ref HEAD   # the tagged commit actions/checkout put there
+          $r | Format-List | Out-String | Write-Output
+          $tagVersion = $env:GITHUB_REF_NAME -replace '^v', ''
+          if ($r.Version -ne $tagVersion) { throw "Tag $env:GITHUB_REF_NAME does not match the module version $($r.Version)." }
+          "zip=$($r.Zip)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Smoke test
+        run: ./build/Test-Release.ps1 -Zip '${{ steps.build.outputs.zip }}'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BenchKit-${{ github.ref_name }}
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
