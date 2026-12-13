@@ -31,6 +31,7 @@ function Get-BenchKitGuiParity {
         'Export-BenchKitReport'    = @('ReportOpen', 'ReportSaveAs')
         'Set-BenchKitResultNote'   = @('ReportNotes', 'ReportSaveNote', 'ReportAppendNote')
         'Compare-BenchKitResult'   = @('ReportCompare', 'ReportTolerance', 'ReportSwap', 'CompareGrid')
+        'Compare-BenchKitBaseline' = @('TypicalGrid', 'TypicalText', 'TypicalRefresh')
         'Get-BenchKitBackgroundApp' = @('BackgroundGrid', 'BackgroundScan', 'BackgroundClosedText')
         'Stop-BenchKitBackgroundApp' = @('BackgroundPreview', 'BackgroundClose', 'BackgroundKill')
         'Start-BenchKitBackgroundApp' = @('BackgroundRestore', 'AfterRestart', 'AfterKeepOff')
@@ -64,6 +65,7 @@ function Initialize-BenchKitGuiState {
         Steps   = @('Id', 'Name', 'Kind', 'Tool', 'Settings')
         Results = @('Path', 'Started', 'Recipe', 'Status', 'Scores', 'PeakCpu', 'PeakGpu', 'Notes')
         Compare = @('Metric', 'Unit', 'Reference', 'Difference', 'Delta', 'DeltaPct', 'Verdict')
+        Typical = @('Step', 'Value', 'Median', 'Range', 'DiffPct', 'Band', 'Verdict', 'Samples', 'Note')
         Background = @('Selected', 'Id', 'Impact', 'Name', 'Source', 'CpuPct', 'RamMB', 'DiskMBps', 'GpuPct', 'Processes', 'Note')
     }
     $tables = @{}
@@ -81,6 +83,9 @@ function Initialize-BenchKitGuiState {
         Tables        = $tables
         Log           = (New-Object -TypeName System.Collections.Generic.List[string])
         Job           = $null
+        # The vs-typical lookup runs beside the job (BenchKitGuiTypical.ps1).
+        Typical       = $null
+        TypicalNext   = $null
         Timer         = $null
         Class         = $null
         Recipes       = @()
@@ -128,6 +133,7 @@ function Initialize-BenchKitGuiWindow {
     $c.RunSteps.ItemsSource = $gui.Tables.Steps.DefaultView
     $c.ReportGrid.ItemsSource = $gui.Tables.Results.DefaultView
     $c.CompareGrid.ItemsSource = $gui.Tables.Compare.DefaultView
+    $c.TypicalGrid.ItemsSource = $gui.Tables.Typical.DefaultView
     $c.BackgroundGrid.ItemsSource = $gui.Tables.Background.DefaultView
     # Group the Background grid by impact; the scan already lists High, Medium, Low in order.
     try {

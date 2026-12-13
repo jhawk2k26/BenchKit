@@ -16,7 +16,8 @@ function Get-BenchKitInfo {
 
     [pscustomobject]@{
         Version           = $data.ModuleVersion
-        Prerelease        = $data.PrivateData.PSData.Prerelease
+        # A release manifest has no Prerelease key (StrictMode refuses a missing hashtable key).
+        Prerelease        = $(if ($data.PrivateData.PSData.ContainsKey('Prerelease')) { $data.PrivateData.PSData['Prerelease'] } else { $null })
         Root              = $root
         DataPath          = Join-Path -Path $root -ChildPath 'data'
         SchemaPath        = Join-Path -Path $root -ChildPath 'schema'

@@ -18,6 +18,10 @@ BeforeDiscovery {
 BeforeAll {
     $repoRoot = Split-Path -Path $PSScriptRoot -Parent
     Import-Module (Join-Path $repoRoot 'src/BenchKit/BenchKit.psd1') -Force
+    # Reports would download the public baselines; tests never reach the network (tests/Typical.Tests.ps1 covers it).
+    Mock Get-BenchKitReportBaseline -ModuleName BenchKit { @() }
+    $savedBaselinesUrl = $env:BENCHKIT_BASELINES_URL
+    $env:BENCHKIT_BASELINES_URL = 'file:///benchkit-tests-no-baselines.json'
     $xamlPath = Join-Path $repoRoot 'src/BenchKit/Gui/MainWindow.xaml'
     $xamlText = Get-Content -LiteralPath $xamlPath -Raw
     $launcher = Join-Path $repoRoot 'BenchKit.ps1'
@@ -38,7 +42,10 @@ BeforeAll {
     }
 }
 
-AfterAll { Remove-Module BenchKit -ErrorAction SilentlyContinue }
+AfterAll {
+    $env:BENCHKIT_BASELINES_URL = $savedBaselinesUrl
+    Remove-Module BenchKit -ErrorAction SilentlyContinue
+}
 
 Describe 'GUI window definition' {
     It 'is well-formed XAML with no code-behind hooks' {

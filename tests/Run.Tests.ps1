@@ -15,6 +15,10 @@ BeforeDiscovery {
 BeforeAll {
     $repoRoot = Split-Path -Path $PSScriptRoot -Parent
     Import-Module (Join-Path $repoRoot 'src/BenchKit/BenchKit.psd1') -Force
+    # Reports would download the public baselines; tests never reach the network (tests/Typical.Tests.ps1 covers it).
+    Mock Get-BenchKitReportBaseline -ModuleName BenchKit { @() }
+    $savedBaselinesUrl = $env:BENCHKIT_BASELINES_URL
+    $env:BENCHKIT_BASELINES_URL = 'file:///benchkit-tests-no-baselines.json'
     $tools = (Get-Content -LiteralPath (Join-Path $repoRoot 'data/tools.json') -Raw | ConvertFrom-Json).tools
 
     $sandbox = Join-Path $TestDrive 'root'
@@ -30,7 +34,10 @@ BeforeAll {
     $stressOut = "Iteration: 0  Total Elapsed Time: 0.5 seconds`nBKT: Passed`nFFTv4: Passed`n"
 }
 
-AfterAll { Remove-Module BenchKit -ErrorAction SilentlyContinue }
+AfterAll {
+    $env:BENCHKIT_BASELINES_URL = $savedBaselinesUrl
+    Remove-Module BenchKit -ErrorAction SilentlyContinue
+}
 
 Describe 'recipes.json' {
     It 'ships quick, standard, overnight, gpu and gpu-soak' {

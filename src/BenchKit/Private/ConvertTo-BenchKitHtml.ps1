@@ -6,7 +6,11 @@ function ConvertTo-BenchKitHtml {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][object]$Result)
+    param(
+        [Parameter(Mandatory)][object]$Result,
+        # Compare-BenchKitBaseline rows; the "vs typical" section is left out when empty.
+        [AllowNull()][object[]]$Comparison = @()
+    )
 
     $e = { param($v) if ($null -eq $v) { '-' } else { [Net.WebUtility]::HtmlEncode([string]$v) } }
     $sb = New-Object -TypeName Text.StringBuilder
@@ -52,6 +56,21 @@ function ConvertTo-BenchKitHtml {
         & $add ("<tr><td>$(& $e $s.name)</td><td><span class=`"badge $(& $e $s.status)`">$(& $e $s.status)</span></td><td>$(& $e $score)</td><td>$(& $e $s.durationSec)</td><td>$(& $e $cpu)</td><td>$(& $e $gpu)</td><td>$(& $e $s.message)</td></tr>")
     }
     & $add '</table>'
+
+    $typical = @($Comparison | Where-Object { $_ })
+    if ($typical) {
+        & $add '<h2>Your score vs typical</h2><table>'
+        & $add (& $row @('Step', 'You', 'Typical (median)', 'Middle half', 'Difference', 'Where you are', 'Verdict', 'Results', 'Notes') 'th')
+        foreach ($c in $typical) {
+            $range = if ($null -ne $c.P25) { '{0} to {1}' -f $c.P25, $c.P75 } else { $null }
+            $diff = if ($null -ne $c.DiffPct) { ('{0:+0.0;-0.0;0.0}' -f [double]$c.DiffPct) + '%' } else { $null }
+            & $add (& $row @($c.Step, ('{0} {1}' -f $c.Value, $c.Unit), $c.Median, $range, $diff, $c.Band, $c.Verdict, $c.Samples, $c.Note))
+        }
+        & $add '</table>'
+        $first = $typical[0]
+        $when = if ($first.BaselineDate) { ", downloaded $($first.BaselineDate)" } else { '' }
+        & $add "<p class=`"muted`">From results other people shared and the maintainer reviewed, for class $(& $e $first.Class)$(& $e $when). A group shows once it has 5 passing results.</p>"
+    }
 
     & $add '<h2>Sensors</h2><table>'
     & $add (& $row @('Source', (Get-BenchKitValue $sensors 'source' $null)))

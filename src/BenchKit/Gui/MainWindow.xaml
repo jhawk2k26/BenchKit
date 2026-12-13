@@ -566,6 +566,27 @@
             <TextBlock DockPanel.Dock="Left" Margin="0,0,6,0" Text="Notes:"/>
             <TextBox x:Name="ReportNotes" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
           </DockPanel>
+          <!-- Your score vs typical: filled off the UI thread (BenchKitGuiTypical.ps1). -->
+          <DockPanel DockPanel.Dock="Bottom" Height="130" Margin="0,0,0,8">
+            <DockPanel DockPanel.Dock="Top">
+              <Button x:Name="TypicalRefresh" DockPanel.Dock="Right" Content="Download latest"/>
+              <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0" Text="vs typical:"/>
+              <TextBlock x:Name="TypicalText" VerticalAlignment="Center" Foreground="{DynamicResource BkMuted}" TextWrapping="Wrap" Text="Pick a run to see its scores next to what other people with the same hardware class got."/>
+            </DockPanel>
+            <DataGrid x:Name="TypicalGrid" IsReadOnly="True" Margin="0,4,0,0">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Step" Width="*" Binding="{Binding Step}"/>
+                <DataGridTextColumn Header="You" Width="*" Binding="{Binding Value}"/>
+                <DataGridTextColumn Header="Typical" Width="*" Binding="{Binding Median}"/>
+                <DataGridTextColumn Header="Middle half" Width="*" Binding="{Binding Range}"/>
+                <DataGridTextColumn Header="Diff %" Width="*" Binding="{Binding DiffPct}"/>
+                <DataGridTextColumn Header="Where you are" Width="*" Binding="{Binding Band}"/>
+                <DataGridTextColumn Header="Verdict" Width="*" Binding="{Binding Verdict}"/>
+                <DataGridTextColumn Header="Results" Width="*" Binding="{Binding Samples}"/>
+                <DataGridTextColumn Header="Notes" Width="3*" Binding="{Binding Note}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
           <DataGrid x:Name="ReportGrid" IsReadOnly="True" SelectionMode="Extended">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Started" Width="2*" Binding="{Binding Started}"/>
