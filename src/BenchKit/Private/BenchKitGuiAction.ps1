@@ -33,12 +33,12 @@ if ($What -contains 'Closed') { Get-BenchKitBackgroundApp -Closed | ForEach-Obje
         'Undo' { 'param([string[]]$Id) if ($Id) { Undo-BenchKitTweak -Id $Id -Confirm:$false } else { Undo-BenchKitTweak -Confirm:$false }' }
         'RestorePoint' { 'New-BenchKitRestorePoint -Confirm:$false' }
         'Run' {
-            # AfterRun Later: the window asks about closed apps itself, on the Run tab.
+            # AfterRun Later, Share Never: the window asks about closed apps and sharing itself, on the Run tab.
             @'
 param($Class, [string]$Recipe, [string]$Notes, [bool]$NoTweaks, [bool]$OpenReport, [bool]$Preview, [string[]]$BackgroundId)
 $close = @{}
 if ($BackgroundId) { $close.BackgroundId = $BackgroundId }
-Invoke-BenchKitRun -Recipe $Recipe -Class $Class -Notes $Notes -NoTweaks:$NoTweaks -OpenReport:$OpenReport -AfterRun Later -WhatIf:$Preview -Confirm:$false -Verbose @close
+Invoke-BenchKitRun -Recipe $Recipe -Class $Class -Notes $Notes -NoTweaks:$NoTweaks -OpenReport:$OpenReport -AfterRun Later -Share Never -WhatIf:$Preview -Confirm:$false -Verbose @close
 '@
         }
     }
@@ -177,8 +177,10 @@ function Invoke-BenchKitGuiRun {
             $label = $script:BenchKitGui.Controls['RunStatus']
             if ($label) { $label.Text = "Last run: $status" }
             Write-BenchKitGuiLog "  Run status: $status"
-            # Closed apps show the Restart / Keep off / Run again prompt on the Run tab.
+            # Closed apps show the Restart / Keep off / Run again prompt on the Run tab, and a
+            # finished run the share offer.
             Invoke-BenchKitGuiRefresh -What Results, Closed
+            if ($result -and [string]$result.status -ne 'Aborted') { Invoke-BenchKitGuiShare -Action Offer -Path $result.ResultPath }
         })
 }
 

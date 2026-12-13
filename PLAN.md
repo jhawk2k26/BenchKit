@@ -86,7 +86,7 @@ After each completed run, ask once, clearly and skippably, to share. Show the ex
   - GUI: a Background tab (grid grouped by impact; Scan, Close, Kill, Restore) and the post-run prompt on the Run tab. Full CLI parity.
   - Known limits, documented: no supported API lists tray icons on Windows 11 (the toolbar trick broke in 22H2) and `NotifyIconSettings` is undocumented and includes apps that once had an icon, so expect misses; apps relaunched by their own service (Armoury Crate, iCUE, G Hub) come back and v1 only reports it; relaunching unelevated from elevated BenchKit needs a one-shot Limited scheduled task; saved command lines may carry one-time flags; 5 s sampling is a snapshot; per-process GPU counters may be missing or localized; Windows' own work (Update, Search indexer, Defender scan) is a read-only warning, never stopped.
   - Tests: Pester with mocked processes, registry and counters, including the never-touch list, the crash-restore file and `-WhatIf`. A real close and restore of OneDrive on the owner's PC is manual and listed as untested until done.
-- [ ] 6 Share, client side. Result schema, sanitizer, Share dialog, POST, outbox. Test against a local mock.
+- [x] 6 Share, client side. Result schema, sanitizer, Share dialog, POST, outbox. Test against a local mock.
 - [ ] 7 Share, server side. Worker, D1 table, rate limit, daily cap, export route, daily pull-request Action, `baselines.json`, Pages. Test locally; the owner deploys.
 - [ ] 8 Ship. README (what and why, 60-second quick start, screenshots, safety, FAQ, third-party license table, privacy note, disclaimers below), CONTRIBUTING, SECURITY, CHANGELOG, release zip with SHA256, tag `v2.0.0`.
 

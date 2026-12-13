@@ -34,6 +34,9 @@ function Get-BenchKitGuiParity {
         'Get-BenchKitBackgroundApp' = @('BackgroundGrid', 'BackgroundScan', 'BackgroundClosedText')
         'Stop-BenchKitBackgroundApp' = @('BackgroundPreview', 'BackgroundClose', 'BackgroundKill')
         'Start-BenchKitBackgroundApp' = @('BackgroundRestore', 'AfterRestart', 'AfterKeepOff')
+        'ConvertTo-BenchKitShare'  = @('ShareJson', 'ShareRefresh', 'ShareResultText', 'ShareReview')
+        'Send-BenchKitResult'      = @('ShareButton', 'ShareAskAfterRun', 'SharePromptPanel', 'ShareDismiss')
+        'Send-BenchKitOutbox'      = @('ShareOutboxSend', 'ShareStatusText')
     }
     $map
 }
@@ -82,13 +85,15 @@ function Initialize-BenchKitGuiState {
         Class         = $null
         Recipes       = @()
         Closed        = @()
+        Share         = $null
         IsAdmin       = $false
         CloseWhenDone = $false
         Theme         = 'Dark'
         # Buttons that start work; disabled while a job runs.
         Actions       = @('ToolsRefresh', 'ToolsPreview', 'ToolsInstall', 'TweaksRefresh', 'TweaksPreview', 'TweaksApply', 'TweaksUndo',
             'TweaksUndoAll', 'TweaksRestorePoint', 'RunPreview', 'RunStart', 'ReportRefresh', 'ElevateButton',
-            'BackgroundScan', 'BackgroundPreview', 'BackgroundClose', 'BackgroundKill', 'BackgroundRestore', 'AfterRestart', 'AfterRunAgain')
+            'BackgroundScan', 'BackgroundPreview', 'BackgroundClose', 'BackgroundKill', 'BackgroundRestore', 'AfterRestart', 'AfterRunAgain',
+            'ShareButton', 'ShareOutboxSend')
     }
 }
 

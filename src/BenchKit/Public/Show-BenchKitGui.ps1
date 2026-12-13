@@ -10,7 +10,8 @@ function Show-BenchKitGui {
     window stays responsive and Stop works like Ctrl+C. Tweaks and CPU temperatures
     need an elevated session, so when not elevated it asks for admin once (UAC) and
     opens the window elevated. Declining, or -NoElevate, opens it without admin rights.
-    The Share tab is a placeholder until the share client exists; nothing is uploaded.
+    The Share tab shows the exact JSON Share would send for the run picked on the Report
+    tab; nothing is uploaded until you press Share and say yes.
 
     .EXAMPLE
     Show-BenchKitGui
