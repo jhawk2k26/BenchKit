@@ -177,7 +177,7 @@ function Invoke-BenchKitRun {
         }
         $jsonPath = Save-BenchKitResult -Result $result -Path (Join-Path -Path $resultsDir -ChildPath "$stamp.json")
         $htmlPath = [IO.Path]::ChangeExtension($jsonPath, '.html')
-        [IO.File]::WriteAllText($htmlPath, (ConvertTo-BenchKitHtml -Result $result), (New-Object -TypeName Text.UTF8Encoding -ArgumentList $false))
+        [IO.File]::WriteAllText($htmlPath, (ConvertTo-BenchKitHtml -Result $result -Comparison (Get-BenchKitReportBaseline -Result $result)), (New-Object -TypeName Text.UTF8Encoding -ArgumentList $false))
         Remove-Item -LiteralPath $progressFile -Force -ErrorAction SilentlyContinue
         Write-Verbose "Result: $jsonPath"
     }

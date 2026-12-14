@@ -18,8 +18,8 @@ One WPF window (`src/BenchKit/Gui/MainWindow.xaml`) over the module. It has no l
 | Tweaks | list by class or all, by scope; apply, undo, restore point | `Get-BenchKitTweak`, `Invoke-BenchKitTweak`, `Undo-BenchKitTweak`, `New-BenchKitRestorePoint` |
 | Background | scan apps with their load (grouped by impact), close, kill, restore | `Get-BenchKitBackgroundApp`, `Stop-BenchKitBackgroundApp` (`-Kill`, `-WhatIf`), `Start-BenchKitBackgroundApp` |
 | Run | pick a recipe, see its steps, notes, close checked background apps, start, stop; afterwards Restart them, Keep them off, Run again | `Get-BenchKitRecipe`, `Invoke-BenchKitRun` (`-Notes`, `-NoTweaks`, `-OpenReport`, `-BackgroundId`, `-WhatIf`) |
-| Report | list results, open or save the HTML report, edit notes, compare two runs | `Get-BenchKitResult`, `Export-BenchKitReport`, `Set-BenchKitResultNote`, `Compare-BenchKitResult` |
-| Share | placeholder, button disabled | none yet (Phase 6). Nothing is uploaded. |
+| Report | list results, open or save the HTML report, edit notes, compare two runs, the picked run vs typical | `Get-BenchKitResult`, `Export-BenchKitReport`, `Set-BenchKitResultNote`, `Compare-BenchKitResult`, `Compare-BenchKitBaseline` |
+| Share | the exact JSON for the run picked on the Report tab, Share, the outbox, the after-run offer | `ConvertTo-BenchKitShare`, `Send-BenchKitResult`, `Send-BenchKitOutbox` (see share.md) |
 
 The window is dark by default. "Light mode" in the top-right corner switches it to light at once, and the choice is remembered in `state/gui.json` (gitignored, next to the tweak undo store). The colours are brushes in the XAML's resources, and `Set-BenchKitGuiTheme` swaps them; the title bar follows on Windows 10 20H1 and later. Message boxes and file dialogs are drawn by Windows and keep its own theme.
 
@@ -44,7 +44,8 @@ Before anything changes the PC the window asks, with the list: the tools to inst
 | tools, install | `Get-BenchKitTool`, `Install-BenchKitTool` |
 | tweaks, apply, undo, restore-point | `Get-BenchKitTweak`, `Invoke-BenchKitTweak`, `Undo-BenchKitTweak`, `New-BenchKitRestorePoint` |
 | recipes, run | `Get-BenchKitRecipe`, `Invoke-BenchKitRun` |
-| results, report, note, compare | `Get-BenchKitResult`, `Export-BenchKitReport`, `Set-BenchKitResultNote`, `Compare-BenchKitResult` |
+| results, report, note, compare, typical | `Get-BenchKitResult`, `Export-BenchKitReport`, `Set-BenchKitResultNote`, `Compare-BenchKitResult`, `Compare-BenchKitBaseline` |
+| share-json, share, outbox | `ConvertTo-BenchKitShare`, `Send-BenchKitResult`, `Send-BenchKitOutbox` |
 | apps, close-apps, restore-apps | `Get-BenchKitBackgroundApp`, `Stop-BenchKitBackgroundApp`, `Start-BenchKitBackgroundApp` |
 
 ## Parity, and where it stops

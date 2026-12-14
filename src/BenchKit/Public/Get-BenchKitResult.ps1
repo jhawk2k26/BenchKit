@@ -67,7 +67,7 @@ function Export-BenchKitReport {
             if (-not $src) { throw 'Give -OutFile, or pass a saved result (a path or Get-BenchKitResult output).' }
             $target = [IO.Path]::ChangeExtension($src, '.html')
         }
-        [IO.File]::WriteAllText($target, (ConvertTo-BenchKitHtml -Result $result), (New-Object -TypeName Text.UTF8Encoding -ArgumentList $false))
+        [IO.File]::WriteAllText($target, (ConvertTo-BenchKitHtml -Result $result -Comparison (Get-BenchKitReportBaseline -Result $result)), (New-Object -TypeName Text.UTF8Encoding -ArgumentList $false))
         if ($Open) { Invoke-Item -LiteralPath $target }
         $target
     }

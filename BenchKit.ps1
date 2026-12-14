@@ -10,6 +10,7 @@ from the console.
     .\BenchKit.ps1 install -Recommended -WhatIf
     .\BenchKit.ps1 run -Recipe quick -OpenReport
     .\BenchKit.ps1 results -Last 5
+    .\BenchKit.ps1 typical -Path .\results\<stamp>.json    your scores vs the public baselines
     .\BenchKit.ps1 apps                     list background apps and their load
     .\BenchKit.ps1 run -CloseBackground     close High/Medium impact apps, then run
     .\BenchKit.ps1 share-json -Path .\results\<stamp>.json   show the exact JSON Share sends
@@ -48,6 +49,7 @@ $commands = [ordered]@{
     'report'        = 'Export-BenchKitReport'
     'note'          = 'Set-BenchKitResultNote'
     'compare'       = 'Compare-BenchKitResult'
+    'typical'       = 'Compare-BenchKitBaseline'
     'apps'          = 'Get-BenchKitBackgroundApp'
     'close-apps'    = 'Stop-BenchKitBackgroundApp'
     'restore-apps'  = 'Start-BenchKitBackgroundApp'

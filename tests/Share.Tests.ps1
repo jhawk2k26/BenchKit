@@ -12,6 +12,10 @@ param()
 BeforeAll {
     $repoRoot = Split-Path -Path $PSScriptRoot -Parent
     Import-Module (Join-Path $repoRoot 'src/BenchKit/BenchKit.psd1') -Force
+    # Reports would download the public baselines; tests never reach the network (tests/Typical.Tests.ps1 covers it).
+    Mock Get-BenchKitReportBaseline -ModuleName BenchKit { @() }
+    $savedBaselinesUrl = $env:BENCHKIT_BASELINES_URL
+    $env:BENCHKIT_BASELINES_URL = 'file:///benchkit-tests-no-baselines.json'
     . (Join-Path $PSScriptRoot 'ShareMock.ps1')
     $sandbox = Join-Path $TestDrive 'root'
     New-Item -ItemType Directory -Path (Join-Path $sandbox 'results') -Force | Out-Null
@@ -64,6 +68,7 @@ BeforeAll {
 
 AfterAll {
     $env:BENCHKIT_SHARE_URL = $savedUrl
+    $env:BENCHKIT_BASELINES_URL = $savedBaselinesUrl
     Remove-Module BenchKit -ErrorAction SilentlyContinue
 }
 

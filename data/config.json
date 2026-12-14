@@ -5,6 +5,10 @@
     "note": "The deployed share Worker (docs/share-server.md). BENCHKIT_SHARE_URL (environment) or -Endpoint overrides it for testing, e.g. a local mock. Only https, or http to localhost / 127.0.0.1.",
     "maxBytes": 65536,
     "timeoutSec": 20,
-    "outboxMaxAgeDays": 30
+    "outboxMaxAgeDays": 30,
+    "baselinesUrl": "https://jhawk2k26.github.io/BenchKit/baselines.json",
+    "baselinesNote": "The public dataset's baselines (docs/share-server.md), for 'your score vs typical'. A plain download, cached in state/baselines.json and refreshed after baselinesMaxAgeHours. BENCHKIT_BASELINES_URL (environment) overrides it; https, http to localhost, or file:.",
+    "baselinesMaxAgeHours": 24,
+    "baselinesTimeoutSec": 10
   }
 }

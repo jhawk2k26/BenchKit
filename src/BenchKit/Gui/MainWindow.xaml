@@ -529,16 +529,63 @@
         </DockPanel>
       </TabItem>
 
-      <!-- Report -->
+      <!-- Report. Rows share the height so every grid stays usable at the smallest window size. -->
       <TabItem x:Name="TabReport" Header="Report">
-        <DockPanel Margin="8">
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+        <Grid Margin="8">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="2*" MinHeight="70"/>
+            <RowDefinition Height="1.3*" MinHeight="80"/>
+            <RowDefinition Height="56"/>
+            <RowDefinition Height="1.5*" MinHeight="80"/>
+          </Grid.RowDefinitions>
+          <StackPanel Grid.Row="0" Orientation="Horizontal">
             <Button x:Name="ReportRefresh" Content="Refresh"/>
             <Button x:Name="ReportOpen" Content="Open report" FontWeight="SemiBold"/>
             <Button x:Name="ReportSaveAs" Content="Save report as..."/>
             <Button x:Name="ReportOpenFolder" Content="Open results folder"/>
           </StackPanel>
-          <DockPanel DockPanel.Dock="Bottom" Height="150">
+          <DataGrid x:Name="ReportGrid" Grid.Row="1" IsReadOnly="True" SelectionMode="Extended">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Started" Width="2*" Binding="{Binding Started}"/>
+              <DataGridTextColumn Header="Recipe" Width="*" Binding="{Binding Recipe}"/>
+              <DataGridTextColumn Header="Status" Width="*" Binding="{Binding Status}"/>
+              <DataGridTextColumn Header="Scores" Width="3*" Binding="{Binding Scores}"/>
+              <DataGridTextColumn Header="Peak CPU C" Width="*" Binding="{Binding PeakCpu}"/>
+              <DataGridTextColumn Header="Peak GPU C" Width="*" Binding="{Binding PeakGpu}"/>
+              <DataGridTextColumn Header="Notes" Width="3*" Binding="{Binding Notes}"/>
+            </DataGrid.Columns>
+          </DataGrid>
+          <!-- Your score vs typical for the picked run: filled off the UI thread (BenchKitGuiTypical.ps1). -->
+          <DockPanel Grid.Row="2" Margin="0,8,0,0">
+            <DockPanel DockPanel.Dock="Top">
+              <Button x:Name="TypicalRefresh" DockPanel.Dock="Right" Content="Download latest"/>
+              <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0" Text="vs typical:"/>
+              <TextBlock x:Name="TypicalText" VerticalAlignment="Center" Foreground="{DynamicResource BkMuted}" TextWrapping="Wrap" Text="Pick a run to see its scores next to what other people with the same hardware class got."/>
+            </DockPanel>
+            <DataGrid x:Name="TypicalGrid" IsReadOnly="True" Margin="0,4,0,0">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Step" Width="*" Binding="{Binding Step}"/>
+                <DataGridTextColumn Header="You" Width="*" Binding="{Binding Value}"/>
+                <DataGridTextColumn Header="Typical" Width="*" Binding="{Binding Median}"/>
+                <DataGridTextColumn Header="Middle half" Width="*" Binding="{Binding Range}"/>
+                <DataGridTextColumn Header="Diff %" Width="0.7*" Binding="{Binding DiffPct}"/>
+                <DataGridTextColumn Header="Where you are" Width="*" Binding="{Binding Band}"/>
+                <DataGridTextColumn Header="Verdict" Width="1.3*" Binding="{Binding Verdict}"/>
+                <DataGridTextColumn Header="Results" Width="0.7*" Binding="{Binding Samples}"/>
+                <DataGridTextColumn Header="Notes" Width="3*" Binding="{Binding Note}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+          <DockPanel Grid.Row="3" Margin="0,8,0,0">
+            <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0">
+              <Button x:Name="ReportSaveNote" Content="Save notes" Margin="0,0,0,4"/>
+              <CheckBox x:Name="ReportAppendNote" Content="Append" Margin="0"/>
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Left" Margin="0,0,6,0" Text="Notes:"/>
+            <TextBox x:Name="ReportNotes" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+          </DockPanel>
+          <DockPanel Grid.Row="4" Margin="0,8,0,0">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
               <Button x:Name="ReportCompare" Content="Compare the two selected"/>
               <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="Noise tolerance %:"/>
@@ -558,26 +605,7 @@
               </DataGrid.Columns>
             </DataGrid>
           </DockPanel>
-          <DockPanel DockPanel.Dock="Bottom" Height="64" Margin="0,0,0,8">
-            <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0">
-              <Button x:Name="ReportSaveNote" Content="Save notes" Margin="0,0,0,6"/>
-              <CheckBox x:Name="ReportAppendNote" Content="Append" Margin="0"/>
-            </StackPanel>
-            <TextBlock DockPanel.Dock="Left" Margin="0,0,6,0" Text="Notes:"/>
-            <TextBox x:Name="ReportNotes" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
-          </DockPanel>
-          <DataGrid x:Name="ReportGrid" IsReadOnly="True" SelectionMode="Extended">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Started" Width="2*" Binding="{Binding Started}"/>
-              <DataGridTextColumn Header="Recipe" Width="*" Binding="{Binding Recipe}"/>
-              <DataGridTextColumn Header="Status" Width="*" Binding="{Binding Status}"/>
-              <DataGridTextColumn Header="Scores" Width="3*" Binding="{Binding Scores}"/>
-              <DataGridTextColumn Header="Peak CPU C" Width="*" Binding="{Binding PeakCpu}"/>
-              <DataGridTextColumn Header="Peak GPU C" Width="*" Binding="{Binding PeakGpu}"/>
-              <DataGridTextColumn Header="Notes" Width="3*" Binding="{Binding Notes}"/>
-            </DataGrid.Columns>
-          </DataGrid>
-        </DockPanel>
+        </Grid>
       </TabItem>
 
       <!-- Share: the exact sanitized JSON for the run picked on the Report tab; sent only on Share. -->

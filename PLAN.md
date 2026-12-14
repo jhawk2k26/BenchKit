@@ -88,7 +88,7 @@ After each completed run, ask once, clearly and skippably, to share. Show the ex
   - Tests: Pester with mocked processes, registry and counters, including the never-touch list, the crash-restore file and `-WhatIf`. A real close and restore of OneDrive on the owner's PC is manual and listed as untested until done.
 - [x] 6 Share, client side. Result schema, sanitizer, Share dialog, POST, outbox. Test against a local mock.
 - [x] 7 Share, server side. Worker, D1 table, rate limit, daily cap, export route, daily pull-request Action, `baselines.json`, Pages. Test locally; the owner deploys.
-- [ ] 8 Ship. README (what and why, 60-second quick start, screenshots, safety, FAQ, third-party license table, privacy note, disclaimers below), CONTRIBUTING, SECURITY, CHANGELOG, release zip with SHA256, tag `v2.0.0`.
+- [x] 8 Ship. README (what and why, 60-second quick start, screenshots, safety, FAQ, third-party license table, privacy note, disclaimers below), CONTRIBUTING, SECURITY, CHANGELOG, release zip with SHA256, tag `v2.0.0`.
 
 ## Done means
 

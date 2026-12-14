@@ -35,7 +35,7 @@ function Set-BenchKitResultNote {
         if ($result.PSObject.Properties['notes']) { $result.notes = $new } else { $result | Add-Member -NotePropertyName notes -NotePropertyValue $new }
         Save-BenchKitResult -Result $result -Path $file | Out-Null
         $html = [IO.Path]::ChangeExtension($file, '.html')
-        [IO.File]::WriteAllText($html, (ConvertTo-BenchKitHtml -Result $result), (New-Object -TypeName Text.UTF8Encoding -ArgumentList $false))
+        [IO.File]::WriteAllText($html, (ConvertTo-BenchKitHtml -Result $result -Comparison (Get-BenchKitReportBaseline -Result $result -Offline)), (New-Object -TypeName Text.UTF8Encoding -ArgumentList $false))
         $result | Add-Member -NotePropertyName ResultPath -NotePropertyValue $file -PassThru
     }
 }

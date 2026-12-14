@@ -32,7 +32,8 @@ function Invoke-BenchKitGuiCommand {
             'RunStart' { Invoke-BenchKitGuiRun }
             'StopButton' { Request-BenchKitGuiJobStop }
             'ReportRefresh' { Invoke-BenchKitGuiRefresh -What Results }
-            'ReportGrid' { Invoke-BenchKitGuiReport -Action Select; Invoke-BenchKitGuiShare -Action Select }
+            'ReportGrid' { Invoke-BenchKitGuiReport -Action Select; Invoke-BenchKitGuiShare -Action Select; Request-BenchKitGuiTypical -Path ([string](@(Get-BenchKitGuiSelectedResult) | Select-Object -Last 1)) }
+            'TypicalRefresh' { Request-BenchKitGuiTypical -Path ([string](@(Get-BenchKitGuiSelectedResult) | Select-Object -Last 1)) -Refresh }
             'ReportOpen' { Invoke-BenchKitGuiReport -Action Open }
             'ReportSaveAs' { Invoke-BenchKitGuiReport -Action SaveAs }
             'ReportOpenFolder' { Invoke-BenchKitGuiReport -Action Folder }
@@ -56,7 +57,7 @@ function Invoke-BenchKitGuiCommand {
             'ThemeLight' { Switch-BenchKitGuiTheme }
             'LogClear' { $gui.Log.Clear(); if ($gui.Controls['LogBox']) { $gui.Controls['LogBox'].Clear() } }
             'Loaded' { Invoke-BenchKitGuiRefresh -What Tools, Tweaks, Recipes, Results, Closed -Recover; Invoke-BenchKitGuiShare -Action Status }
-            'Tick' { Sync-BenchKitGuiJob }
+            'Tick' { Sync-BenchKitGuiJob; Sync-BenchKitGuiTypical }
             default { Write-BenchKitGuiLog "No action is wired to '$Name'." }
         }
     }
@@ -72,7 +73,7 @@ function Get-BenchKitGuiClickName {
     @('ToolsRefresh', 'ToolsSelectRecommended', 'ToolsSelectNone', 'ToolsPreview', 'ToolsInstall',
         'TweaksRefresh', 'TweaksAll', 'TweaksPreview', 'TweaksApply', 'TweaksUndo', 'TweaksUndoAll', 'TweaksRestorePoint',
         'RunPreview', 'RunStart', 'StopButton',
-        'ReportRefresh', 'ReportOpen', 'ReportSaveAs', 'ReportOpenFolder', 'ReportSaveNote', 'ReportCompare',
+        'ReportRefresh', 'ReportOpen', 'ReportSaveAs', 'ReportOpenFolder', 'ReportSaveNote', 'ReportCompare', 'TypicalRefresh',
         'BackgroundScan', 'BackgroundPreview', 'BackgroundClose', 'BackgroundKill', 'BackgroundRestore', 'AfterRestart', 'AfterKeepOff', 'AfterRunAgain',
         'ShareButton', 'ShareRefresh', 'ShareOutboxSend', 'ShareAskAfterRun', 'ShareReview', 'ShareDismiss',
         'ElevateButton', 'LogClear', 'ThemeLight')
@@ -115,5 +116,5 @@ function Register-BenchKitGuiEvent {
                 Request-BenchKitGuiJobStop
             }
         })
-    $gui.Window.Add_Closed({ $script:BenchKitGui.Timer.Stop() })
+    $gui.Window.Add_Closed({ $script:BenchKitGui.Timer.Stop(); Stop-BenchKitGuiTypical -Confirm:$false })
 }
