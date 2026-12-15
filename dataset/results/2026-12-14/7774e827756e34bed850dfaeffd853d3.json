@@ -1,0 +1,118 @@
+{
+  "shareSchemaVersion": 1,
+  "submissionId": "7774e827756e34bed850dfaeffd853d3",
+  "benchkitVersion": "2.0.0",
+  "runDate": "2026-12-14",
+  "status": "Pass",
+  "recipe": {
+    "id": "quick",
+    "overridden": false
+  },
+  "class": {
+    "id": "intel-raptor-lake"
+  },
+  "hardware": {
+    "cpuName": "13th Gen Intel(R) Core(TM) i9-13900K",
+    "cpuVendor": "Intel",
+    "cores": 24,
+    "threads": 32,
+    "pCores": 8,
+    "eCores": 16,
+    "hybrid": true,
+    "x3d": "none",
+    "formFactor": "desktop",
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5080",
+        "vendor": "NVIDIA",
+        "generation": "Blackwell"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "idle",
+      "kind": "idle",
+      "tool": null,
+      "settings": {
+        "durationSec": 30
+      },
+      "status": "Pass",
+      "score": null,
+      "durationSec": 31.6,
+      "peakCpuTempC": 57,
+      "peakGpuTempC": 52
+    },
+    {
+      "id": "cb-multi",
+      "kind": "cinebench",
+      "tool": "cinebench",
+      "settings": {
+        "test": "multi",
+        "minDurationSec": 1
+      },
+      "status": "Pass",
+      "score": {
+        "value": 8115.27,
+        "unit": "pts",
+        "higherIsBetter": true
+      },
+      "durationSec": 167.2,
+      "peakCpuTempC": 79,
+      "peakGpuTempC": 52
+    },
+    {
+      "id": "yc-bench",
+      "kind": "ycruncher-bench",
+      "tool": "ycruncher",
+      "settings": {
+        "size": "1b"
+      },
+      "status": "Pass",
+      "score": {
+        "value": 18.658,
+        "unit": "s",
+        "higherIsBetter": false
+      },
+      "durationSec": 20.3,
+      "peakCpuTempC": 77,
+      "peakGpuTempC": 50
+    },
+    {
+      "id": "yc-stress",
+      "kind": "ycruncher-stress",
+      "tool": "ycruncher",
+      "settings": {
+        "durationSec": 300,
+        "perTestSec": 60
+      },
+      "status": "Pass",
+      "score": null,
+      "durationSec": 504,
+      "peakCpuTempC": 82,
+      "peakGpuTempC": 50
+    }
+  ],
+  "sensors": {
+    "source": "LibreHardwareMonitor",
+    "peakCpuTempC": 82,
+    "peakGpuTempC": 52,
+    "minPerfLimitPct": 100,
+    "gpu": {
+      "peakCoreTempC": 40,
+      "peakHotSpotC": null,
+      "peakMemoryTempC": 52,
+      "peakPowerW": 54.2,
+      "peakCoreClockMHz": 2842,
+      "peakLoadPct": 5
+    }
+  },
+  "whea": {
+    "readable": true,
+    "count": 0
+  },
+  "tweaks": [
+    "no-display-off-during-run"
+  ],
+  "background": null
+}
